@@ -1,0 +1,153 @@
+---
+// "Altro" in the footer (0.9.2-T1, D422): what the footer no longer shows, in a
+// panel that slides up from the bottom. A native popover, so it opens, closes
+// (Esc, a tap outside, "Chiudi") and gives the focus back without a script;
+// where the browser has no popovers it is simply the end of the page.
+import { t } from '../lib/strings';
+import { getCollection } from 'astro:content';
+import Tessera from './Tessera.astro';
+
+const RETI = { facebook: 'Facebook', instagram: 'Instagram' } as const;
+const social = await getCollection('social');
+---
+
+<div id="altro" class="altro" popover role="dialog" aria-labelledby="altro-titolo">
+  <div class="altro__testa">
+    <h2 id="altro-titolo">{t('altro.titolo')}</h2>
+    <button type="button" class="altro__chiudi" popovertarget="altro" popovertargetaction="hide" aria-label={t('altro.chiudi')}>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg>
+    </button>
+  </div>
+  <ul class="altro__tessere" role="list">
+    <li><Tessera href="/contatti" segno="messaggio" titolo={t('altro.scrivimi')} riga={t('altro.scrivimi.nota')} /></li>
+    <li><Tessera href="/accedi" segno="pacco" titolo={t('altro.richieste')} riga={t('altro.richieste.nota')} /></li>
+    <li><Tessera href="/newsletter" segno="busta" titolo={t('footer.novita')} riga={t('altro.newsletter.nota')} /></li>
+    <li><Tessera href="/note-legali" segno="scudo" titolo={t('altro.privacy')} riga={t('altro.privacy.nota')} /></li>
+    {
+      social.map(({ data }) => (
+        <li>
+          <Tessera href={data.url} target="_blank" rel="noopener noreferrer" aria-label={t(`social.${data.rete}`)} segno={data.rete} titolo={RETI[data.rete]} />
+        </li>
+      ))
+    }
+  </ul>
+</div>
+
+<style>
+  .altro {
+    box-sizing: border-box;
+    padding: var(--space-3) var(--space-3) var(--space-4);
+    border: 0;
+    background: var(--color-bg);
+    color: var(--color-text);
+  }
+
+  @supports selector(:popover-open) {
+    .altro {
+      position: fixed;
+      inset: auto 0 0;
+      width: min(46rem, 100%);
+      max-width: none;
+      max-height: min(85dvh, 100dvh - 2 * var(--space-4));
+      margin: 0 auto;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+      border-radius: 1rem 1rem 0 0;
+      box-shadow: 0 -6px 30px rgb(40 22 10 / 0.35);
+      transform: translateY(100%);
+      transition:
+        transform 0.3s ease,
+        overlay 0.3s allow-discrete,
+        display 0.3s allow-discrete;
+    }
+
+    .altro:popover-open {
+      transform: none;
+    }
+
+    @starting-style {
+      .altro:popover-open {
+        transform: translateY(100%);
+      }
+    }
+
+    .altro::backdrop {
+      background: color-mix(in srgb, var(--color-ink) 55%, transparent);
+      opacity: 0;
+      transition:
+        opacity 0.3s ease,
+        overlay 0.3s allow-discrete,
+        display 0.3s allow-discrete;
+    }
+
+    .altro:popover-open::backdrop {
+      opacity: 1;
+    }
+
+    @starting-style {
+      .altro:popover-open::backdrop {
+        opacity: 0;
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .altro,
+    .altro::backdrop {
+      transition: none;
+    }
+  }
+
+  .altro__testa {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .altro__testa h2 {
+    margin: 0;
+    font-size: 1.375rem;
+  }
+
+  .altro__chiudi {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-text);
+    cursor: pointer;
+  }
+
+  .altro__chiudi svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+
+  .altro__tessere {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+    margin: var(--space-3) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .altro__tessere li {
+    display: grid;
+  }
+
+  @media (min-width: 700px) {
+    .altro__tessere {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+</style>
