@@ -1,0 +1,16 @@
+---
+// 0.2-T17: replaces the "In arrivo" stub. Works with JS disabled (a real
+// `method="post" action="/api/contact"` form, server-redirected back here
+// with `?inviato=1`/`?errore=1`); with JS, the same `[data-contact-form]`
+// is also wired by BaseLayout's global ContactDialog script
+// (initContactForms, contact-form-client.mjs) for a same-page submission
+// and a success/error message with no reload.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ContactForm from '../components/ContactForm.astro';
+import { t } from '../lib/strings';
+---
+
+<BaseLayout title={t('contact.title')}>
+  <h1>{t('contact.title')}</h1>
+  <ContactForm idPrefix="page" page={Astro.url.pathname} />
+</BaseLayout>

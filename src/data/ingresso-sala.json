@@ -1,0 +1,28 @@
+{
+  "orizzontale": {
+    "punto": [0.501, 0.473],
+    "fuoco": 0.714,
+    "mezzaLarghezza": 153,
+    "soffitti": [[0, 725, 154]],
+    "fondo": 725,
+    "specchio": [22, 36],
+    "porte": {
+      "quadri": { "z": [259, 394], "alto": 82, "spessore": 15 },
+      "vendita": { "z": [251, 375], "alto": 79, "spessore": 14 },
+      "dimmi": { "x": [-65.5, 67.5], "alto": 86.5, "ante": [[-96, 663, 88], [96.5, 663, 88]] }
+    }
+  },
+  "verticale": {
+    "punto": [0.512, 0.485],
+    "fuoco": 0.775,
+    "mezzaLarghezza": 153,
+    "soffitti": [[0, 461, 270], [461, 714, 141]],
+    "fondo": 714,
+    "specchio": [20, 25],
+    "porte": {
+      "quadri": { "z": [269, 403], "alto": 82, "spessore": 15 },
+      "vendita": { "z": [275, 416], "alto": 81, "spessore": 14 },
+      "dimmi": { "x": [-70.5, 51.8], "alto": 73, "ante": [[-96, 642, 75], [79, 642, 75]] }
+    }
+  }
+}

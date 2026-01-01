@@ -1,0 +1,16 @@
+[
+  {
+    "id": "facebook",
+    "rete": "facebook",
+    "url": "https://www.facebook.com/esempio",
+    "etichetta": "Facebook",
+    "segnaposto": false
+  },
+  {
+    "id": "instagram",
+    "rete": "instagram",
+    "url": "https://www.instagram.com/esempio/",
+    "etichetta": "Instagram",
+    "segnaposto": false
+  }
+]
