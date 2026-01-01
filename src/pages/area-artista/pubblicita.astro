@@ -1,0 +1,83 @@
+---
+// The gestore's campaigns (0.9.5-T1): the list, one campaign, a new link. One view
+// at a time, chosen by the address's hash; pubblicita-client.mjs fills them.
+import '../../styles/area-comune.css';
+import { getCollection } from 'astro:content';
+import TestaVista from '../../components/TestaVista.astro';
+import AreaArtistaLayout from '../../layouts/AreaArtistaLayout.astro';
+import { CANALI, DESTINAZIONI } from '../../lib/gestione.mjs';
+import { visibleOnWall } from '../../lib/muro-bianco.mjs';
+import { getSiteMode } from '../../lib/site-mode';
+import { t, tPrefisso } from '../../lib/strings';
+
+// A painting sold long ago hangs nowhere, so no link can open it.
+const quadri = getSiteMode() === 'coming-soon' ? [] : (await getCollection('quadri')).filter((q) => q.data.pubblicato && visibleOnWall(q.data, new Date()));
+const testi = { ...tPrefisso('area.gestisci.'), ...tPrefisso('area.visite.') };
+const g = (chiave: string) => t(`area.gestisci.${chiave}`);
+---
+
+<AreaArtistaLayout titolo={t('area.pubblicita.titolo')}>
+  <div class="ges ges--stretta" data-pubblicita data-testi={JSON.stringify(testi)}>
+    <p role="status" data-g="stato"></p>
+
+    <div class="ges__vista" data-vista="" hidden>
+      <a class="ges__primo" href="#crea">{t('area.visite.campagne.crea')}</a>
+      <div class="ges__carta"><ul class="ges__righe" data-g="campagne"></ul></div>
+      <p class="ges__piano" data-g="nota"></p>
+    </div>
+
+    <div class="ges__vista" data-vista="campagna" hidden>
+      <TestaVista><h1 tabindex="-1" data-g="nome"></h1></TestaVista>
+      <div class="ges__carta ges__vista">
+        <dl class="ges__cifre">
+          {['visite', 'richieste', 'ricavi'].map((c) => <div><dt>{g(`campagna.${c}`)}</dt><dd data-g={`c-${c}`}></dd></div>)}
+        </dl>
+        <p data-g="frasi"></p>
+      </div>
+      <div class="ges__in-fila">
+        <a class="ges__primo" data-g="spesa">{g('spesa')}</a>
+        <button type="button" class="ges__secondo" data-g="copia">{t('area.visite.campagne.copia')}</button>
+      </div>
+    </div>
+
+    <div class="ges__vista" data-vista="crea" hidden>
+      <TestaVista><h1 tabindex="-1">{t('area.visite.campagne.crea')}</h1></TestaVista>
+      <form class="ges__modulo" novalidate data-g="modulo">
+        <fieldset>
+          <legend>{g('link.canale')}</legend>
+          <div class="ges__scelte">
+            {CANALI.map((c, i) => <label><input type="radio" name="canale" value={c} checked={i === 0} /><span>{g(`canale.${c}`)}</span></label>)}
+          </div>
+        </fieldset>
+        <div>
+          <label class="ges__domanda" for="pub-pagina">{t('area.visite.campagne.pagina')}</label>
+          <select id="pub-pagina" name="pagina">
+            {DESTINAZIONI.map((p) => <option value={p}>{t(`area.visite.pagina.${p.replaceAll('-', '_')}`)}</option>)}
+            <optgroup label={g('link.quadro')}>
+              {quadri.map((q) => <option value={`quadri/${q.data.slug}`}>{q.data.titolo}</option>)}
+            </optgroup>
+          </select>
+        </div>
+        <div>
+          <label class="ges__domanda" for="pub-nome">{t('area.visite.campagne.nome')}</label>
+          <input id="pub-nome" name="nome" type="text" maxlength="60" autocomplete="off" placeholder={t('area.visite.campagne.esempio')} />
+        </div>
+        <label class="ges__spunta"><input name="a_pagamento" type="checkbox" /> {g('link.a_pagamento')}</label>
+        <p class="ges__male" role="alert" data-g="male"></p>
+        <button type="submit" class="ges__primo">{t('area.visite.campagne.crea')}</button>
+      </form>
+    </div>
+
+    <div class="ges__vista" data-vista="fatto" hidden>
+      <TestaVista><h1 tabindex="-1">{g('link.pronto')}</h1></TestaVista>
+      <output class="ges__pronto" data-g="link"></output>
+      <button type="button" class="ges__primo" data-g="copia-nuovo">{t('area.visite.campagne.copia')}</button>
+    </div>
+  </div>
+</AreaArtistaLayout>
+
+<script>
+  import { initPubblicita } from '../../lib/pubblicita-client.mjs';
+
+  initPubblicita();
+</script>
