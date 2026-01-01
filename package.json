@@ -1,0 +1,47 @@
+{
+  "name": "sito-prova",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/copy-heic-decoder.mjs && astro dev",
+    "genera": "node scripts/generate-reveal-stages.mjs && node scripts/generate-worker-env.mjs && node scripts/generate-worker-catalogo.mjs && node scripts/generate-worker-testi.mjs && node scripts/copy-heic-decoder.mjs",
+    "build:sito": "astro build",
+    "build": "npm run genera && npm run build:sito --",
+    "preview": "astro preview",
+    "check": "astro check",
+    "email:accesso": "node scripts/email-accesso.mjs",
+    "placeholders": "node scripts/placeholders.mjs",
+    "prova": "node scripts/copia-di-prova.mjs manda",
+    "check:sizes": "node scripts/check-sizes.mjs",
+    "lighthouse": "node scripts/run-lighthouse.mjs",
+    "test": "node --test .claude/hooks/*.test.mjs scripts/*.test.mjs src/lib/*.test.mjs src/worker/*.test.mjs",
+    "test:sito": "node --test src/lib/muro-bianco.test.mjs",
+    "test:db": "node --test --test-concurrency=1 supabase/tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@fontsource/caveat": "^5.3.1",
+    "@fontsource/fraunces": "^5.3.0",
+    "@fontsource/work-sans": "^5.3.0",
+    "@supabase/supabase-js": "2.118.0",
+    "astro": "^7.3.8",
+    "gsap": "^3.15.0",
+    "jose": "6.2.15",
+    "libheif-js": "1.23.5"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.10",
+    "@lhci/cli": "^0.15.1",
+    "@types/node": "^26.6.4",
+    "exceljs": "^4.4.0",
+    "pg": "^8.23.1",
+    "sharp": "^0.35.5",
+    "supabase": "2.120.0",
+    "typescript": "^5.9.3",
+    "wrangler": "4.171.0"
+  },
+  "allowScripts": {
+    "esbuild": true,
+    "workerd": true
+  }
+}

@@ -1,0 +1,11 @@
+---
+// Sign-in page (0.6-T5, ADR-014, D205, D231): the popup's views as a full
+// page, for visitors without JS-enhanced links and for the confirmation and
+// reset emails, which link here with `?token_hash=…&type=email|recovery`.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import AccediDialog from '../components/AccediDialog.astro';
+import { t } from '../lib/strings';
+---
+<BaseLayout title={t('account.accedi.titolo')}>
+  <AccediDialog modo="pagina" />
+</BaseLayout>
