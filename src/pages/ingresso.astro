@@ -1,0 +1,700 @@
+---
+import { getImage, Picture } from 'astro:assets';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/hud.css';
+import ingresso from '../generated/ingresso-orizzontale.png';
+import ingressoVerticale from '../generated/ingresso-verticale.png';
+import pavimento from '../assets/corridoio/pavimento.webp';
+import arredi from '../assets/corridoio/arredi.webp';
+import mobili from '../assets/ingresso/mobili-orizzontale.webp';
+import mobiliVerticale from '../assets/ingresso/mobili-verticale.webp';
+import cavalletto from '../../assets/approved/A-0.5-02-cavalletto.png';
+import Tessera from '../components/Tessera.astro';
+import { t } from '../lib/strings';
+import usciteConfig from '../data/ingresso-uscite.json';
+import porteConfig from '../data/ingresso-porte.json';
+import { validatePorte } from '../lib/porte.mjs';
+import {
+  validateUscite,
+  polygonBoundingBox,
+  polygonCentroid,
+  usciteExtentX,
+  usciteExtentY,
+} from '../lib/ingresso-hotspots.mjs';
+
+// 0.9.3-T2 (ADR-024): the hall pictures above are painted by scripts/porte-ingresso.mjs before the
+// build: the approved ones, with each room's own picture behind its door.
+// The tiles and the beams of the rooms behind the doors: the same files as the corridor's page, loaded only on the way in.
+const pezzi = Object.fromEntries(
+  await Promise.all(Object.entries({ pavimento, arredi }).map(async ([nome, src]) => [`data-${nome}-src`, (await getImage({ src, format: 'webp', quality: 72 })).src])),
+);
+pezzi['data-cavalletto-src'] = (await getImage({ src: cavalletto, format: 'webp', height: 900, quality: 70 })).src;
+// The furniture of the hall, in pieces (0.9.4, ADR-024): loaded once the page is there, for the walk.
+pezzi['data-mobili-src'] = mobili.src;
+pezzi['data-mobili-verticale-src'] = mobiliVerticale.src;
+const porteErrors = validatePorte(porteConfig);
+if (porteErrors.length > 0) {
+  throw new Error(`src/data/ingresso-porte.json is invalid: ${porteErrors.join('; ')}`);
+}
+
+const configErrors = validateUscite(usciteConfig);
+if (configErrors.length > 0) {
+  throw new Error(`src/data/ingresso-uscite.json is invalid: ${configErrors.join('; ')}`);
+}
+
+const hallSizes = { orizzontale: ingresso, verticale: ingressoVerticale };
+
+function buildUscite(variant: 'orizzontale' | 'verticale') {
+  return usciteConfig.map((uscita) => {
+    const points: number[][] = (uscita.frames as Record<string, number[][]>)[variant];
+    const box = polygonBoundingBox(points);
+    const [focalX, focalY] = polygonCentroid(points);
+    return {
+      id: uscita.id,
+      route: uscita.route,
+      label: t(uscita.copyKey),
+      luce: (uscita.apertura as Record<string, number[][]>)[variant].map((p) => p.join(',')).join(' '),
+      box,
+      focalX,
+      focalY,
+    };
+  });
+}
+
+const usciteOrizzontale = buildUscite('orizzontale');
+const usciteVerticale = buildUscite('verticale');
+
+// Sampled from the top edge of A-0.1-01-ingresso-verticale.png (dark ceiling
+// wood): the portrait frame's own background, which shows through as the
+// gap-fill strip whenever the capped-crop fit (0.2-T13, D33) leaves the
+// image shorter than the viewport.
+const PORTRAIT_GAP_COLOR = '#562c27';
+
+// A little wall beside the outer doors on a tall phone, so that their light is seen whole.
+const MARGINE_X = { minX: 4, maxX: 96 };
+const porte = usciteExtentX(usciteConfig, 'verticale');
+const safeMinX = Math.min(porte.minX, MARGINE_X.minX);
+const safeMaxX = Math.max(porte.maxX, MARGINE_X.maxX);
+const { minY: safeMinY } = usciteExtentY(usciteConfig, 'verticale');
+
+// 0.9.2-T1 (D421): the rooms as tiles, in the order of their doors.
+const stanze = [
+  { id: 'quadri', segno: 'quadri', titolo: t('ingresso.breve_quadri') },
+  { id: 'dimmi', segno: 'cavalletto', titolo: t('ingresso.breve_dimmi') },
+  { id: 'vendita', segno: 'cartellino', titolo: t('ingresso.breve_vendita') },
+] as const;
+const stanza = (id: string) => usciteOrizzontale.find((u) => u.id === id)!;
+---
+
+<BaseLayout title={t('ingresso.titolo')} fullBleed forceCollapsedNav>
+  {/* 0.3-T6, 0.9.3-T2: the way into a room hands over through a cross-document
+      view transition; every other navigation into or out of the hall skips
+      it. Runs before the first render. */}
+  <style is:inline slot="head">
+    @view-transition {
+      navigation: auto;
+    }
+  </style>
+  <script is:inline slot="head">
+    addEventListener('pagereveal', function (e) {
+      if (e.viewTransition) e.viewTransition.skipTransition();
+    });
+    addEventListener('pageswap', function (e) {
+      if (e.viewTransition && !window.__turnNavigating) e.viewTransition.skipTransition();
+    });
+  </script>
+  <div class="ingresso-page" {...pezzi}>
+    <h1 class="visually-hidden">{t('ingresso.titolo')}</h1>
+    <div class="ingresso-scene" data-ingresso-scene>
+      <div class="ingresso-frame ingresso-frame--orizzontale scene-arrival-brighten" data-ingresso-frame data-fit="contain">
+        <Picture
+          class="ingresso-frame__image"
+          data-ingresso-image
+          src={ingresso}
+          alt={t('ingresso.alt')}
+          widths={[480, 768, 1024, 1440, 1920, 2560, 3840]}
+          sizes="100vw"
+          formats={['avif', 'webp']}
+          fallbackFormat="webp"
+          loading="eager"
+          fetchpriority="high"
+        />
+
+        <div class="ingresso-hotspots" data-ingresso-hotspots>
+          {/* The light in the openings: `non-scaling-stroke`, so the edge is as thick on a phone as on a computer. */}
+          <svg class="ingresso-luci" data-ingresso-luci viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+            <defs>
+              <radialGradient id="luce-orizzontale" cx="0.5" cy="0.55" r="0.75">
+                <stop offset="0" stop-color="#fff0c4" stop-opacity="0.55" />
+                <stop offset="0.6" stop-color="#ffe0a6" stop-opacity="0.36" />
+                <stop offset="1" stop-color="#ffd384" stop-opacity="0.3" />
+              </radialGradient>
+            </defs>
+            {usciteOrizzontale.map((uscita) => (
+              <g data-luce={uscita.id}>
+                <polygon class="ingresso-luci__alone" points={uscita.luce} />
+                <polygon points={uscita.luce} fill="url(#luce-orizzontale)" />
+                <polygon class="ingresso-luci__bordo" points={uscita.luce} />
+              </g>
+            ))}
+          </svg>
+          {
+            usciteOrizzontale.map((uscita) => (
+              <a
+                href={uscita.route}
+                class="ingresso-hotspot"
+                data-ingresso-hotspot
+                aria-label={uscita.label}
+                data-id={uscita.id}
+                data-focal-x={uscita.focalX}
+                data-focal-y={uscita.focalY}
+                style={`left:${uscita.box.left}%; top:${uscita.box.top}%; width:${uscita.box.width}%; height:${uscita.box.height}%;`}
+              ></a>
+            ))
+          }
+        </div>
+
+        <div
+          class="ingresso-cavalletto"
+          data-cavalletto
+          data-orientamento="orizzontale"
+          data-hall-w={hallSizes.orizzontale.width}
+          data-hall-h={hallSizes.orizzontale.height}
+          data-alt={t('ingresso.tuo_quadro.alt')}
+          data-togli={t('ingresso.tuo_quadro.togli')}
+          data-apri={t('ingresso.tuo_quadro.apri')}
+          hidden
+        >
+        </div>
+      </div>
+
+      <div
+        class="ingresso-frame ingresso-frame--verticale scene-arrival-brighten"
+        data-ingresso-frame
+        data-fit="portrait-cover"
+        data-natural-width={ingressoVerticale.width}
+        data-natural-height={ingressoVerticale.height}
+        data-safe-min-x={safeMinX}
+        data-safe-max-x={safeMaxX}
+        data-safe-min-y={safeMinY}
+        style={`background: ${PORTRAIT_GAP_COLOR}`}
+      >
+        <Picture
+          class="ingresso-frame__image"
+          data-ingresso-image
+          src={ingressoVerticale}
+          alt={t('ingresso.alt')}
+          widths={[360, 390, 412, 480, 768, 1024, 1440]}
+          sizes="100vw"
+          formats={['avif', 'webp']}
+          fallbackFormat="webp"
+          loading="eager"
+          fetchpriority="high"
+        />
+
+        <div class="ingresso-hotspots" data-ingresso-hotspots>
+          {/* The light in the openings: `non-scaling-stroke`, so the edge is as thick on a phone as on a computer. */}
+          <svg class="ingresso-luci" data-ingresso-luci viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+            <defs>
+              <radialGradient id="luce-verticale" cx="0.5" cy="0.55" r="0.75">
+                <stop offset="0" stop-color="#fff0c4" stop-opacity="0.55" />
+                <stop offset="0.6" stop-color="#ffe0a6" stop-opacity="0.36" />
+                <stop offset="1" stop-color="#ffd384" stop-opacity="0.3" />
+              </radialGradient>
+            </defs>
+            {usciteVerticale.map((uscita) => (
+              <g data-luce={uscita.id}>
+                <polygon class="ingresso-luci__alone" points={uscita.luce} />
+                <polygon points={uscita.luce} fill="url(#luce-verticale)" />
+                <polygon class="ingresso-luci__bordo" points={uscita.luce} />
+              </g>
+            ))}
+          </svg>
+          {
+            usciteVerticale.map((uscita) => (
+              <a
+                href={uscita.route}
+                class="ingresso-hotspot"
+                data-ingresso-hotspot
+                aria-label={uscita.label}
+                data-id={uscita.id}
+                data-focal-x={uscita.focalX}
+                data-focal-y={uscita.focalY}
+                style={`left:${uscita.box.left}%; top:${uscita.box.top}%; width:${uscita.box.width}%; height:${uscita.box.height}%;`}
+              ></a>
+            ))
+          }
+        </div>
+
+        <div
+          class="ingresso-cavalletto"
+          data-cavalletto
+          data-orientamento="verticale"
+          data-hall-w={hallSizes.verticale.width}
+          data-hall-h={hallSizes.verticale.height}
+          data-alt={t('ingresso.tuo_quadro.alt')}
+          data-togli={t('ingresso.tuo_quadro.togli')}
+          data-apri={t('ingresso.tuo_quadro.apri')}
+          hidden
+        >
+        </div>
+      </div>
+
+      {/* 0.9.2-T8 (D462): the swipe hint, an arrow from under each tile into its door; the script draws it. */}
+      <svg class="ingresso-frecce" data-ingresso-frecce aria-hidden="true" focusable="false">
+        {stanze.map(({ id }) => (
+          <g data-freccia={id}>
+            <defs>
+              <linearGradient id={`freccia-ombra-${id}`} gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#2b150e" stop-opacity="0" />
+                <stop offset="1" stop-color="#2b150e" stop-opacity="0.45" />
+              </linearGradient>
+              <linearGradient id={`freccia-${id}`} gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#f4f0ed" stop-opacity="0" />
+                <stop offset="0.7" stop-color="#f4f0ed" stop-opacity="0.85" />
+                <stop offset="1" stop-color="#f4f0ed" />
+              </linearGradient>
+            </defs>
+            <path class="ingresso-frecce__ombra" fill={`url(#freccia-ombra-${id})`} stroke={`url(#freccia-ombra-${id})`} />
+            <path fill={`url(#freccia-${id})`} stroke={`url(#freccia-${id})`} />
+          </g>
+        ))}
+      </svg>
+
+      {/* A second way to point at the doors, which are the links (D421); on phones too since 0.9.2-T6 (D454). */}
+      <div class="ingresso-stanze" data-ingresso-stanze aria-hidden="true">
+        {stanze.map(({ id, segno, titolo }) => <Tessera class="ingresso-stanza" href={stanza(id).route} data-stanza={id} tabindex="-1" segno={segno} titolo={titolo} />)}
+      </div>
+    </div>
+  </div>
+
+  {/* 0.5.5-T1, D159: the X of the painting asks before it deletes. Opened by ingresso-cavalletto-client.mjs; with no
+      JavaScript it is never shown (a <dialog> does not open by itself). */}
+  <dialog
+    class="togli-dialog"
+    data-togli-dialog
+    aria-labelledby="togli-dialog-testo"
+    data-conferma={t('ingresso.tuo_quadro.togli.conferma')}
+    data-conferma-inviato={t('ingresso.tuo_quadro.togli.conferma.inviato')}
+  >
+    <form method="dialog" class="togli-dialog__panel">
+      <p class="togli-dialog__testo" id="togli-dialog-testo" data-togli-testo></p>
+      <div class="togli-dialog__bottoni">
+        <button type="submit" value="no" class="togli-dialog__bottone togli-dialog__bottone--primario" data-togli-no>{t('ingresso.tuo_quadro.togli.no')}</button>
+        <button type="submit" value="si" class="togli-dialog__bottone">{t('ingresso.tuo_quadro.togli.si')}</button>
+      </div>
+    </form>
+  </dialog>
+</BaseLayout>
+
+<script>
+  import { initIngressoUscite } from '../lib/ingresso-client.mjs';
+
+  document.querySelectorAll('[data-ingresso-frame]').forEach((frame) => {
+    if (frame instanceof HTMLElement) initIngressoUscite(frame);
+  });
+</script>
+
+<style>
+  .ingresso-page {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 480px;
+  }
+
+  /* A phone held sideways: the scene ends with the screen, so the rooms' tiles are in view. */
+  @media (orientation: landscape) and (max-height: 560px) {
+    .ingresso-page {
+      min-height: calc(100svh - 80px);
+    }
+  }
+
+  /* The page's heading for assistive technology (the hall itself shows none). */
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* One row at the lower edge of the picture, on the floor, clear of the doors. */
+  .ingresso-stanze {
+    position: absolute;
+    left: 50%;
+    bottom: var(--space-3);
+    transform: translateX(-50%);
+    z-index: 2;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+    width: min(42rem, calc(100% - 2 * 0.75rem));
+  }
+
+  .ingresso-stanze :global(.ingresso-stanza) {
+    padding: 0.6rem 0.4rem;
+    box-shadow: 0 3px 10px rgb(40 22 10 / 0.35);
+    touch-action: manipulation;
+  }
+
+  /* "Il tuo quadro" on one line on the narrowest phones too. */
+  @media (max-width: 389px) {
+    .ingresso-stanze :global(.ingresso-stanza) {
+      padding-inline: 0.15rem;
+    }
+
+    .ingresso-stanze :global(.tessera__titolo) {
+      font-size: 0.9375rem;
+    }
+  }
+
+  @media (orientation: landscape), (min-width: 700px) {
+    .ingresso-stanze :global(.ingresso-stanza) {
+      flex-direction: row;
+      justify-content: center;
+      gap: 0.7rem;
+      padding: 0.45rem 0.8rem;
+    }
+  }
+
+  /* Over the picture, under the tiles: the arrows come out from below them. */
+  .ingresso-frecce {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .ingresso-frecce g {
+    opacity: 0;
+  }
+
+  .ingresso-frecce path {
+    stroke-width: 3px;
+    stroke-linejoin: round;
+  }
+
+  /* A soft dark edge: the arrow stays clear over the white room too. */
+  .ingresso-frecce .ingresso-frecce__ombra {
+    stroke-width: 6px;
+    transform: translateY(1px);
+  }
+
+  .ingresso-scene {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+    background: #ffffff;
+  }
+
+  .ingresso-frame {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+
+  .ingresso-frame--verticale {
+    display: none;
+  }
+
+  @media (orientation: portrait) {
+    .ingresso-frame--orizzontale {
+      display: none;
+    }
+
+    .ingresso-frame--verticale {
+      display: block;
+    }
+  }
+
+  .ingresso-frame__image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .ingresso-frame--orizzontale .ingresso-frame__image {
+    object-fit: contain;
+  }
+
+  .ingresso-frame--verticale .ingresso-frame__image {
+    object-fit: cover;
+    object-position: center bottom;
+  }
+
+  /* The layer lets clicks through to what lies under it (the easel's X, 0.5-T5);
+     the exits take them themselves. */
+  .ingresso-hotspots {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .ingresso-hotspot {
+    position: absolute;
+    pointer-events: auto;
+    text-decoration: none;
+    outline: none;
+  }
+
+  .ingresso-hotspot:focus-visible {
+    outline: 3px solid var(--color-glow);
+    outline-offset: 2px;
+    border-radius: 0.3rem;
+  }
+
+  /* The light of a room, in its opening (D421). */
+  .ingresso-luci {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .ingresso-luci g {
+    opacity: 0;
+    transition: opacity 0.35s ease;
+  }
+
+  .ingresso-luci g:global(.luce--accesa) {
+    opacity: 1;
+  }
+
+  .ingresso-luci__bordo,
+  .ingresso-luci__alone {
+    fill: none;
+    stroke: rgb(255 243 207 / 0.7);
+    stroke-width: 1.5px;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  /* A soft light around the opening: wide, faint edges, cheaper than a blur. */
+  .ingresso-luci__alone {
+    stroke: rgb(255 207 107 / 0.3);
+    stroke-width: 12px;
+  }
+
+  /* On a touch screen it passes over the three doors, one after the other as its arrow arrives (D454, D462). */
+  .ingresso-luci:global(.ingresso-luci--passa) g {
+    animation: luce-passa 1.4s ease-in-out 0.75s both;
+  }
+
+  .ingresso-luci:global(.ingresso-luci--passa) g:nth-of-type(2) {
+    animation-delay: 1.75s;
+  }
+
+  .ingresso-luci:global(.ingresso-luci--passa) g:nth-of-type(3) {
+    animation-delay: 2.75s;
+  }
+
+  @keyframes luce-passa {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    45%,
+    55% {
+      opacity: 1;
+    }
+  }
+
+  /* 0.5-T5, D148: the visitor's painting on the easel, in the same box as the exits (the script sizes
+     both). Since 0.9-T13 it stands inside the studio's doorway and over that exit; only the painting and
+     its X take a click, the rest goes to the exit. Built by the script, only when
+     a painting is saved. */
+  .ingresso-cavalletto {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+    container-type: size;
+  }
+  .ingresso-cavalletto[hidden] {
+    display: none;
+  }
+  .ingresso-cavalletto--visibile {
+    opacity: 1;
+  }
+  .ingresso-cavalletto :global(.ingresso-cavalletto__figura) {
+    position: absolute;
+    inset: 0;
+  }
+  .ingresso-cavalletto :global(.ingresso-cavalletto__figura > *) {
+    position: absolute;
+    display: block;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+  /* The painting on the ledge, with the small soft shadow of the studio's canvas. */
+  .ingresso-cavalletto :global(.ingresso-cavalletto__quadro) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    box-shadow:
+      0.35cqh 0.5cqh 1cqh rgb(50 30 20 / 0.3),
+      inset 0 0 0 1px rgb(90 70 50 / 0.25);
+  }
+  /* The painting is a link back to the saved journey (D159): it takes the click, and lifts a little. */
+  .ingresso-cavalletto :global(.ingresso-cavalletto__apri) {
+    pointer-events: auto;
+    cursor: pointer;
+    transition: transform 0.2s ease;
+  }
+  /* On a phone the painting is small, seen from this far: the finger gets at least 44 px. */
+  .ingresso-cavalletto :global(.ingresso-cavalletto__apri::after) {
+    content: '';
+    position: absolute;
+    inset: min(0px, (100% - 44px) / 2);
+  }
+  .ingresso-cavalletto :global(.ingresso-cavalletto__apri:hover),
+  .ingresso-cavalletto :global(.ingresso-cavalletto__apri:focus-visible) {
+    transform: translateY(-0.6cqh);
+  }
+  .ingresso-cavalletto :global(.ingresso-cavalletto__apri:focus-visible) {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 3px;
+  }
+  .ingresso-cavalletto :global(.ingresso-cavalletto__apri--tondo),
+  .ingresso-cavalletto :global(.ingresso-cavalletto__apri--tondo .ingresso-cavalletto__quadro) {
+    border-radius: 50%;
+  }
+  .ingresso-cavalletto :global(.ingresso-cavalletto__togli) {
+    /* 0.9.2-T6 (D455): an X on the painting's top right corner. The disc is small, like the
+       painting; the finger gets 44 px, most of them up and to the right, off the painting. */
+    position: absolute;
+    display: grid;
+    place-items: end start;
+    width: 44px;
+    height: 44px;
+    margin: -38px 0 0 -4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-paper);
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  .ingresso-cavalletto :global(.ingresso-cavalletto__togli span) {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    box-sizing: border-box;
+    border: 1px solid color-mix(in srgb, var(--color-paper) 70%, transparent);
+    border-radius: 50%;
+    background: var(--color-ink);
+  }
+  @media (min-width: 900px) {
+    .ingresso-cavalletto :global(.ingresso-cavalletto__togli span) {
+      width: 28px;
+      height: 28px;
+    }
+  }
+  .ingresso-cavalletto :global(.ingresso-cavalletto__togli svg) {
+    width: 50%;
+    height: 50%;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+  .ingresso-cavalletto :global(.ingresso-cavalletto__togli:hover span) {
+    background: var(--color-accent);
+  }
+  .ingresso-cavalletto :global(.ingresso-cavalletto__togli:focus-visible) {
+    outline: none;
+  }
+  .ingresso-cavalletto :global(.ingresso-cavalletto__togli:focus-visible span) {
+    outline: 3px solid var(--color-glow);
+    outline-offset: 2px;
+  }
+  /* The turn's copy of the hall (turn-client.mjs) shows the easel, not its button. */
+  :global(.turn-overlay) .ingresso-cavalletto :global(.ingresso-cavalletto__togli) {
+    display: none;
+  }
+  :global(.turn-overlay) .ingresso-cavalletto :global(.ingresso-cavalletto__apri) {
+    pointer-events: none;
+  }
+
+  /* The confirmation (D159): the contact dialog's paper, border and backdrop, in the middle of the screen. */
+  .togli-dialog {
+    margin: auto;
+    padding: 0;
+    width: min(24rem, calc(100% - 2rem));
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+    background: var(--color-bg);
+    color: var(--color-text);
+    box-shadow: 0 8px 32px rgb(0 0 0 / 0.3);
+  }
+  .togli-dialog::backdrop {
+    background: color-mix(in srgb, var(--color-ink) 55%, transparent);
+  }
+  .togli-dialog__panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-3);
+  }
+  .togli-dialog__testo {
+    margin: 0;
+    font-size: 1.0625rem;
+    line-height: 1.45;
+  }
+  .togli-dialog__bottoni {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+  .togli-dialog__bottone {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.4rem 1rem;
+    border: 2px solid var(--color-wood);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--color-wood);
+    font: inherit;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .togli-dialog__bottone--primario {
+    background: var(--color-wood);
+    color: var(--color-paper);
+  }
+  .togli-dialog__bottone:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ingresso-cavalletto {
+      transition: none;
+    }
+    .ingresso-cavalletto :global(.ingresso-cavalletto__apri) {
+      transition: none;
+    }
+    .ingresso-cavalletto :global(.ingresso-cavalletto__apri:hover),
+    .ingresso-cavalletto :global(.ingresso-cavalletto__apri:focus-visible) {
+      transform: none;
+    }
+  }
+</style>
