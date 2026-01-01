@@ -1,0 +1,55 @@
+{
+  "nota": "0.9.3-T2, ADR-024. What stands behind the three doors of the hall, and how one walks there. 'vano': the opening, measured on the hall picture (fractions of it). In it scripts/porte-ingresso.mjs paints, at every build, the room as it is seen from the hall: the pictures in src/assets/ingresso/, taken by scripts/porte-cattura.cjs from the walk's own first step. After a change to the numbers of the rooms or of ingresso-sala.json, take them again (a test says so). 'cammino': 'durataMs': how long each walk takes; 'nomiEntro': by which share of it the buttons are gone; 'ridottoMs': the fade when motion is reduced; the steps slow down before 'aspettaA' until the room is there, for 'attesaMs' at most, and before 'fineA' until what its page shows first is there, for 'attesaPaginaMs' at most. 'versoPorta': the direction in the doorway (radians), 'sguardo': how far the eyes turn, 'arrivoZ': where one stops, in cm from the first position. 'dimmi': 'cavalletto': top, feet and post of A-0.5-02 (fractions of it); 'studio': the studio's picture as a room: its lens (in picture heights), where its skirting, its beam and the easel's feet are, half its width in cm, and 'margini': how many cm of its nearest wall, floor and ceiling have nothing on them and go on towards the door; 'stanza': where that picture, at the easel, lies in the hall picture (a test computes it). 'vendita.muro': skirting, beam and lens of the white wall's picture.",
+  "cammino": {
+    "durataMs": { "quadri": 3400, "dimmi": 3000, "vendita": 3200 },
+    "nomiEntro": 0.12,
+    "ridottoMs": 300,
+    "aspettaA": 0.25,
+    "attesaMs": 8000,
+    "fineA": 0.95,
+    "attesaPaginaMs": 6000,
+    "quadri": {
+      "orizzontale": { "versoPorta": 0.75, "sguardo": 0.5, "arrivoZ": 470 },
+      "verticale": { "versoPorta": 0.75, "sguardo": 0.75, "arrivoZ": 480 }
+    },
+    "dimmi": {
+      "orizzontale": { "arrivoZ": 755 },
+      "verticale": { "arrivoZ": 740 }
+    },
+    "vendita": {
+      "orizzontale": { "versoPorta": 0.75, "sguardo": 0.5, "arrivoZ": 480 },
+      "verticale": { "versoPorta": 0.75, "sguardo": 0.5, "arrivoZ": 480 }
+    }
+  },
+  "quadri": {
+    "orizzontale": {
+      "vano": [[0.0795, 0.0815], [0.1724, 0.1973], [0.196, 0.2171], [0.196, 0.9244], [0.0795, 1]]
+    },
+    "verticale": {
+      "vano": [[0.0709, 0.3725], [0.1477, 0.395], [0.19, 0.4062], [0.19, 0.6406], [0.0709, 0.7148]]
+    }
+  },
+  "dimmi": {
+    "cavalletto": { "cima": 0.0009, "piedi": 0.9868, "montante": 0.5012 },
+    "orizzontale": {
+      "vano": [[0.4365, 0.3207], [0.5675, 0.3207], [0.5675, 0.72], [0.4365, 0.7225]],
+      "studio": { "fuoco": 0.9, "piede": 0.785, "trave": 0.1471, "piediCavalletto": 0.918, "mezzaLarghezza": 266, "margini": { "sinistra": 24, "destra": 16, "pavimento": 42, "soffitto": 90 } },
+      "stanza": { "larghezza": 0.40763, "punto": [0.5, 0.5], "ancora": [0.50167, 0.47300] }
+    },
+    "verticale": {
+      "vano": [[0.4355, 0.4409], [0.5682, 0.4409], [0.5682, 0.573], [0.4355, 0.5732]],
+      "studio": { "fuoco": 0.78, "piede": 0.785, "trave": 0.1446, "piediCavalletto": 0.918, "mezzaLarghezza": 270, "margini": { "sinistra": 24, "destra": 16, "pavimento": 36, "soffitto": 90 } },
+      "stanza": { "larghezza": 0.14546, "punto": [0.5, 0.5], "ancora": [0.50478, 0.48500] }
+    }
+  },
+  "vendita": {
+    "orizzontale": {
+      "vano": [[0.8185, 0.2107], [0.936, 0.1103], [0.936, 1], [0.8685, 1], [0.8185, 0.931]],
+      "muro": { "piede": 0.96, "trave": 0.0703, "fuoco": 1.28 }
+    },
+    "verticale": {
+      "vano": [[0.8227, 0.4034], [0.9427, 0.3714], [0.9427, 0.6956], [0.8227, 0.6442]],
+      "muro": { "piede": 0.8795, "trave": 0.1421, "fuoco": 1.06 }
+    }
+  }
+}

@@ -1,0 +1,128 @@
+---
+// The newsletter's sign-up form (0.8-T6, D311): in the popup of every page
+// (NovitaDialog.astro) and on /newsletter. Pressing the button is the consent and
+// signs up at once (D352). Signed in, the button is all there is (0.9.1-T3).
+// novita-client.mjs sends it.
+import { t, tPrefisso } from '../lib/strings';
+
+interface Props {
+  idPrefix: string;
+}
+
+const id = (nome: string) => `${Astro.props.idPrefix}-novita-${nome}`;
+const testi = { ...tPrefisso('novita.errore.'), 'novita.iscrivi': t('novita.iscrivi'), 'novita.invio': t('novita.invio'), 'novita.inviata': t('novita.inviata'), 'novita.conto': t('novita.conto'), 'novita.gia': t('novita.gia'), 'sconti.newsletter.inviata': t('sconti.newsletter.inviata') };
+---
+
+<div class="novita-form">
+  <form data-novita-form data-testi={JSON.stringify(testi)} novalidate>
+    <p>{t('novita.intro')}</p>
+    {/* 0.9-T4 (D354): nobody can say whether an email is already on the list, so the words hold for both. */}
+    <p class="novita-form__regalo" data-novita-regalo>{t('sconti.newsletter.popup')}</p>
+    <p class="novita-form__conto" data-novita-conto hidden></p>
+    {/* 0.9.1-T3: the account a first sign-up makes takes this name, so nobody is asked for it later. */}
+    <label for={id('nome')} data-novita-campo>{t('novita.nome')}</label>
+    <input id={id('nome')} name="nome" type="text" autocomplete="name" maxlength="100" required aria-describedby={id('errore')} data-novita-campo />
+    <label for={id('email')} data-novita-campo>{t('novita.email')}</label>
+    <input id={id('email')} name="email" type="email" autocomplete="email" maxlength="254" required aria-describedby={`${id('errore')} ${id('privacy')}`} data-novita-campo />
+    <p class="novita-form__errore" id={id('errore')} data-novita-errore role="alert"></p>
+    <p class="novita-form__privacy" id={id('privacy')}>{t('novita.privacy')}</p>
+    <div class="novita-form__trappola" aria-hidden="true">
+      <label for={id('website')}>Sito web</label>
+      <input id={id('website')} name="website" type="text" tabindex="-1" autocomplete="off" />
+    </div>
+    <button type="submit" data-novita-invia>{t('novita.iscrivi')}</button>
+  </form>
+  <p data-novita-fatto role="status" tabindex="-1" hidden></p>
+  <noscript><p>{t('novita.serve_js')}</p></noscript>
+</div>
+
+<style>
+  .novita-form {
+    max-width: 32rem;
+  }
+
+  .novita-form form:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .novita-form p {
+    margin: 0;
+  }
+
+  .novita-form label {
+    margin-top: var(--space-2);
+    font-weight: 600;
+  }
+
+  .novita-form input {
+    width: 100%;
+    min-height: 44px;
+    padding: var(--space-2);
+    border: 1px solid var(--color-wood);
+    border-radius: 0.25rem;
+    background: var(--color-paper);
+    color: var(--color-text);
+    font: inherit;
+  }
+
+  .novita-form__regalo {
+    padding: var(--space-2) var(--space-3);
+    border-radius: 0.25rem;
+    background: color-mix(in srgb, var(--color-leaf) 15%, var(--color-paper));
+    font-weight: 600;
+  }
+
+  .novita-form__conto,
+  .novita-form > p {
+    overflow-wrap: anywhere;
+  }
+
+  .novita-form__errore {
+    color: var(--color-accent);
+    font-weight: 600;
+  }
+
+  .novita-form__errore:empty {
+    display: none;
+  }
+
+  .novita-form__privacy {
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+  }
+
+  .novita-form__trappola {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .novita-form button {
+    align-self: flex-start;
+    min-height: 44px;
+    margin-top: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+    border: 0;
+    border-radius: 0.25rem;
+    background: var(--color-accent);
+    color: var(--color-paper);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .novita-form button:disabled {
+    opacity: 0.7;
+    cursor: progress;
+  }
+
+  .novita-form :is(input, button):focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+</style>

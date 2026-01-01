@@ -1,0 +1,299 @@
+---
+// The diary editor (0.9-T12, D363, ADR-013). The page is a public file and holds
+// only its texts: the diary's pages, hidden ones too, come from the Worker after
+// the role check (src/lib/editor-diario-client.mjs).
+import '../../styles/area-editor.css';
+import AreaArtistaLayout from '../../layouts/AreaArtistaLayout.astro';
+import { LIMITI_DIARIO } from '../../lib/editor-diario.mjs';
+import { t, tPrefisso } from '../../lib/strings';
+
+const testi = { ...tPrefisso('area.diario.'), ...tPrefisso('area.pubblica.') };
+const d = (chiave: string) => t(`area.diario.${chiave}`);
+const campo = (nome: string, extra: Record<string, unknown> = {}) => ({ id: `ed-${nome}`, name: nome, autocomplete: 'off', 'aria-describedby': `ed-${nome}-errore ed-${nome}-aiuto`, ...extra });
+---
+
+<AreaArtistaLayout titolo={d('titolo')}>
+  <div class="eq ed" data-editor-diario data-testi={JSON.stringify(testi)} data-foto-max={LIMITI_DIARIO.foto}>
+    <p class="ed__intro">{d('intro')} <a href="/diario">{d('apri')}</a></p>
+
+    <p class="eq__avviso" role="status" tabindex="-1" data-avviso></p>
+
+    <details class="eq__modifiche" data-modifiche hidden>
+      <summary>{d('modifiche')}</summary>
+      <ul data-modifiche-lista></ul>
+    </details>
+
+    <p data-carico role="status">{d('carico')}</p>
+    <p data-errore-lista hidden role="alert">
+      {d('errore_lista')}
+      <button type="button" class="eq__secondario" data-riprova>{t('area.riprova')}</button>
+    </p>
+
+    <div data-elenco hidden>
+      <div class="eq__testa" data-testa>
+        <button type="button" class="eq__pulsante" data-nuova>{d('nuova')}</button>
+        <button type="button" class="eq__secondario" data-riordina>{d('riordina')}</button>
+      </div>
+      <p class="ed__spiega" data-ordine-spiega hidden tabindex="-1">{d('ordine.spiega')}</p>
+      <ol class="ed__lista" data-lista></ol>
+      <p class="ed__annuncio" role="status" data-annuncio></p>
+      <div class="ed__barra" data-ordine-barra hidden>
+        <p class="eq__esito" role="alert" data-ordine-esito></p>
+        <div class="eq__azioni">
+          <button type="button" class="eq__pulsante" data-ordine-salva>{d('ordine.salva')}</button>
+          <button type="button" class="eq__secondario" data-ordine-annulla>{d('form.annulla')}</button>
+        </div>
+      </div>
+    </div>
+
+    <dialog class="eq__dialogo" data-dialogo aria-labelledby="ed-dialogo-titolo">
+      <form novalidate data-form>
+        <div class="eq__testata">
+          <h2 id="ed-dialogo-titolo" tabindex="-1" data-dialogo-titolo></h2>
+          <button type="button" class="eq__chiudi" data-chiudi aria-label={d('form.chiudi')}>
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+
+        <div class="eq__campi">
+          <fieldset class="eq__gruppo ed__controlla" data-controlla hidden>
+            <legend>{d('controlla')}</legend>
+            <p class="eq__aiuto">{d('controlla.aiuto')}</p>
+            <div data-controlla-lista></div>
+          </fieldset>
+
+          <section class="eq__gruppo">
+            <div class="eq__campo">
+              <label for="ed-titolo">{d('form.titolo')}</label>
+              <input type="text" {...campo('titolo', { maxlength: LIMITI_DIARIO.titolo, required: true, 'aria-describedby': 'ed-titolo-errore' })} />
+              <span class="eq__errore" id="ed-titolo-errore" data-errore="titolo"></span>
+            </div>
+            <div class="eq__campo">
+              <label for="ed-testo">{d('form.testo')}</label>
+              <textarea rows="9" {...campo('testo')}></textarea>
+              <span class="eq__aiuto" id="ed-testo-aiuto">{d('form.testo_aiuto')}</span>
+              <span class="ed__conta" data-conta></span>
+              <span class="eq__errore" id="ed-testo-errore" data-errore="testo"></span>
+            </div>
+          </section>
+
+          <section class="eq__gruppo" aria-labelledby="ed-g-foto">
+            <h3 id="ed-g-foto">{d('form.foto')}</h3>
+            <ul class="ed__foto" data-foto-lista></ul>
+            <div>
+              <button type="button" class="eq__secondario" data-aggiungi-foto aria-describedby="ed-foto-aiuto ed-foto-errore">{d('form.aggiungi_foto')}</button>
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" multiple hidden data-foto-file />
+            </div>
+            <span class="eq__aiuto" id="ed-foto-aiuto">{d('form.foto_aiuto')}</span>
+            <span class="eq__errore" id="ed-foto-errore" role="alert" data-errore="foto"></span>
+            <p class="eq__aiuto" data-media></p>
+          </section>
+
+          <section class="eq__gruppo">
+            <label class="eq__scelta">
+              <input type="checkbox" name="pubblicata" aria-describedby="ed-pubblicata-errore" />
+              <span>{d('form.pubblicata')}<small>{d('form.pubblicata_aiuto')}</small></span>
+            </label>
+            <span class="eq__errore" id="ed-pubblicata-errore" data-errore="pubblicata"></span>
+          </section>
+        </div>
+
+        <div class="eq__piede">
+          <p class="eq__esito" role="alert" data-esito></p>
+          <div class="eq__esci" data-esci hidden role="alertdialog" aria-labelledby="ed-esci-testo">
+            <p id="ed-esci-testo">{d('esci')}</p>
+            <button type="button" class="eq__pulsante" data-esci-resta>{d('esci.resta')}</button>
+            <button type="button" class="eq__secondario" data-esci-chiudi>{d('esci.chiudi')}</button>
+          </div>
+          <div class="eq__azioni" data-azioni>
+            <button type="submit" class="eq__pulsante" data-salva>{d('form.salva')}</button>
+            <button type="button" class="eq__secondario" data-annulla>{d('form.annulla')}</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+  </div>
+</AreaArtistaLayout>
+
+<script>
+  import { initEditorDiario } from '../../lib/editor-diario-client.mjs';
+
+  initEditorDiario();
+</script>
+
+<style is:global>
+  /* Global because the list and the photos are written by the script; every rule is under .ed. */
+  .ed__intro,
+  .ed__spiega {
+    margin: 0 0 var(--space-3);
+  }
+  .ed__intro a {
+    display: inline-block;
+    padding-block: 0.625rem;
+    color: var(--color-wood);
+    font-weight: 600;
+  }
+  .ed__annuncio {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .ed__lista,
+  .ed__foto {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ed__pagina {
+    display: grid;
+    grid-template-columns: 1.75rem 3.5rem minmax(0, 1fr) auto;
+    gap: var(--space-2);
+    align-items: center;
+    width: 100%;
+    min-height: 5rem;
+    padding: var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: 0.75rem;
+    background: var(--area-scheda);
+    color: var(--color-text);
+    text-align: left;
+  }
+  button.ed__pagina {
+    cursor: pointer;
+  }
+  button.ed__pagina:hover {
+    border-color: var(--color-wood);
+  }
+  .ed__numero {
+    color: var(--color-text-muted);
+    font-family: var(--font-serif);
+    font-size: 1.25rem;
+    text-align: center;
+  }
+  .ed__miniatura {
+    display: grid;
+    place-items: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    overflow: hidden;
+    border-radius: 0.25rem;
+    background: color-mix(in srgb, var(--color-surface) 45%, var(--color-paper));
+    color: var(--color-wood);
+  }
+  .ed__miniatura img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .ed__info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px var(--space-2);
+    min-width: 0;
+  }
+  .ed__info :is(strong, small) {
+    flex-basis: 100%;
+    line-height: 1.3;
+  }
+  .ed__info small {
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ed :is(.ed__pagina, .ed__sposta, .ed__miniatura) svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .ed__sposta {
+    display: flex;
+    gap: var(--space-1);
+  }
+  .ed__sposta button {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: 1px solid var(--color-wood);
+    border-radius: 0.5rem;
+    background: var(--color-paper);
+    color: var(--color-wood);
+    cursor: pointer;
+  }
+  /* Its place stays, so that the other one does not move under the finger. */
+  .ed__sposta button[aria-disabled='true'] {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .ed__barra {
+    position: sticky;
+    bottom: var(--area-barra, 0px);
+    margin-top: var(--space-3);
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-paper);
+  }
+
+  .ed .ed__controlla {
+    padding: var(--space-3);
+    border: 1px solid var(--color-accent);
+  }
+  .ed__controlla legend {
+    float: left;
+  }
+  .ed__controlla .eq__scelta {
+    align-items: flex-start;
+    padding-block: var(--space-2);
+    line-height: 1.35;
+  }
+  .ed__conta {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+  }
+  .ed__conta[data-troppo] {
+    color: var(--color-accent);
+    font-weight: 600;
+  }
+  .ed__foto:empty,
+  .ed [data-media]:empty {
+    display: none;
+  }
+  .ed__foto li {
+    display: grid;
+    gap: var(--space-3);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+  }
+  .ed__foto figure {
+    display: grid;
+    place-items: center;
+    min-height: 8rem;
+    margin: 0;
+    border-radius: 0.25rem;
+    background: color-mix(in srgb, var(--color-surface) 35%, var(--color-paper));
+    text-align: center;
+  }
+  .ed__foto img {
+    display: block;
+    max-width: 100%;
+    max-height: 16rem;
+    border-radius: 0.25rem;
+  }
+
+  @media (min-width: 40rem) {
+    .ed__foto li {
+      grid-template-columns: 14rem minmax(0, 1fr);
+      align-items: start;
+    }
+  }
+</style>
