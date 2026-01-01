@@ -1,0 +1,14 @@
+{
+  "nota": "0.5.6-T2, D174, D188: the groups of the filters in 'I miei quadri'. Labels are in docs/copy-it.md (filtri.*). Edited with the filters; replaced by tags when the library is in (D175).",
+  "tecnica": [
+    { "id": "acquerello", "parole": ["acquerello", "acquerelli"] },
+    { "id": "acrilico", "parole": ["acrilico", "acrilici"] },
+    { "id": "olio", "parole": ["olio", "oli", "olii"] },
+    { "id": "altre", "parole": [] }
+  ],
+  "misura": [
+    { "id": "piccolo", "finoA": 40 },
+    { "id": "medio", "finoA": 70 },
+    { "id": "grande" }
+  ]
+}

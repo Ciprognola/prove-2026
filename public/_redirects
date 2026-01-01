@@ -1,0 +1,2 @@
+# A real redirect keeps where the visitor came from and `?da=` (0.8-T5); the page Astro makes for `/` loses both.
+/ /home 302

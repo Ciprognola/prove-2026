@@ -1,0 +1,164 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+  # Only in the public test copy (ADR-022): this repository has no such branch.
+  push:
+    branches: ['prova-*']
+
+# 0.9-T5: the private repository has 2,000 free minutes a month and a full run
+# costs 7 to 9. So a new push cancels the run of the older one, and a pull
+# request that changes only docs skips the build: `db-tests` then ends at once
+# and `build` is reported as skipped, which counts as passed.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  db-tests:
+    runs-on: ubuntu-latest
+    outputs:
+      codice: ${{ steps.cosa.outputs.codice == 'true' && steps.prova.outputs.fatta != 'true' }}
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      # Docs are the Markdown files at the root and docs/, except what the site and
+      # the tests read: docs/copy-it.md and docs/libreria/. In doubt, it is code.
+      - name: Code or only docs?
+        id: cosa
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMERO: ${{ github.event.pull_request.number }}
+        run: |
+          codice=true
+          if file=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUMERO/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)') && [ -n "$file" ]; then
+            altro=$(grep -vE '^(docs/.*|[^/]+\.md)$' <<<"$file" || true)
+            letti=$(grep -E '^docs/(copy-it\.md|libreria/.*)$' <<<"$file" || true)
+            if [ -z "$altro$letti" ]; then codice=false; fi
+          fi
+          echo "codice=$codice" >> "$GITHUB_OUTPUT"
+          if [ "$codice" = false ]; then echo "Only docs change: build and tests skipped." >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/checkout@v4
+        if: steps.cosa.outputs.codice == 'true'
+      # ADR-022: with `.github/copia-di-prova.txt` in place the checks run for free in
+      # the public test copy, and here it is enough to see that the same files are green there.
+      - name: Already green in the test copy?
+        id: prova
+        if: steps.cosa.outputs.codice == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -s .github/copia-di-prova.txt ]; then
+            node scripts/copia-di-prova.mjs verifica
+            echo "fatta=true" >> "$GITHUB_OUTPUT"
+            echo "The same files passed every check in the test copy." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      # D138: not a `services:` container. Pulling the image from one registry
+      # kept failing with "toomanyrequests", so the pull is a step of its own:
+      # up to three attempts, alternating ECR Public and Docker Hub, 20 s then
+      # 40 s apart. Then the container is started and waited for.
+      - name: Start Postgres 17 (pull with retries, D138)
+        if: steps.cosa.outputs.codice == 'true' && steps.prova.outputs.fatta != 'true'
+        run: |
+          images=(public.ecr.aws/docker/library/postgres:17 docker.io/library/postgres:17)
+          waits=(20 40)
+          pulled=""
+          for attempt in 0 1 2; do
+            image="${images[$((attempt % 2))]}"
+            echo "Pull attempt $((attempt + 1)) of 3: $image"
+            if docker pull "$image"; then
+              pulled="$image"
+              break
+            fi
+            if [ "$attempt" -lt 2 ]; then
+              echo "Pull failed; waiting ${waits[$attempt]} s"
+              sleep "${waits[$attempt]}"
+            fi
+          done
+          if [ -z "$pulled" ]; then
+            echo "::error::Could not pull the Postgres 17 image from either registry"
+            exit 1
+          fi
+          echo "Postgres image served by: ${pulled}"
+          echo "Postgres image served by \`${pulled}\` (attempt $((attempt + 1)) of 3)." >> "$GITHUB_STEP_SUMMARY"
+          docker run -d --name postgres -e POSTGRES_PASSWORD=postgres -p 5432:5432 "$pulled"
+          # Over TCP, so the image's temporary start-up server (socket only) is not mistaken for the real one.
+          for i in $(seq 1 30); do
+            if docker exec postgres pg_isready -h localhost -U postgres; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::Postgres did not become ready"
+          docker logs postgres
+          exit 1
+      - uses: actions/setup-node@v4
+        if: steps.cosa.outputs.codice == 'true' && steps.prova.outputs.fatta != 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        if: steps.cosa.outputs.codice == 'true' && steps.prova.outputs.fatta != 'true'
+      - run: npm run test:db
+        if: steps.cosa.outputs.codice == 'true' && steps.prova.outputs.fatta != 'true'
+
+  build:
+    needs: db-tests
+    if: needs.db-tests.outputs.codice == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Side by side, to save half a minute. Both run to the end.
+      - name: npm run check, npm test
+        run: |
+          npm run check > "$RUNNER_TEMP/check.log" 2>&1 & check=$!
+          esito=0
+          npm test || esito=1
+          wait "$check" || esito=1
+          echo "::group::npm run check"; cat "$RUNNER_TEMP/check.log"; echo "::endgroup::"
+          exit "$esito"
+      - run: npm run check:sizes
+      - uses: browser-actions/setup-chrome@v1
+        id: setup-chrome
+      - run: npm run build -- --outDir dist-lighthouse-preview
+      - run: npm run build -- --outDir dist-lighthouse-coming-soon
+        env:
+          SITE_MODE: coming-soon
+      - name: Lighthouse (preview)
+        run: npx lhci autorun --config=lighthouserc.preview.json
+        env:
+          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
+      - name: Lighthouse summary (preview)
+        if: always()
+        run: node scripts/lighthouse-summary.mjs Preview .lighthouseci/preview/manifest.json
+      - name: Lighthouse (Lavori in corso)
+        if: always()
+        run: npx lhci autorun --config=lighthouserc.coming-soon.json
+        env:
+          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
+      - name: Lighthouse summary (Lavori in corso)
+        if: always()
+        run: node "scripts/lighthouse-summary.mjs" "Lavori in corso" ".lighthouseci/coming-soon/manifest.json"
+      - name: Upload Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-reports
+          path: .lighthouseci/

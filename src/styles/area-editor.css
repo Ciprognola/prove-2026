@@ -1,0 +1,303 @@
+/* What the artist area's editors share: buttons, cards, the dialog with its form, the list
+   of changes (0.7-T4; its own file since 0.9-T12, for the paintings and the diary). Every
+   rule is under .eq; part of the markup is written by the scripts. */
+.eq [hidden] {
+  display: none !important;
+}
+.eq h2,
+.eq h3 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.eq :is(button, input, textarea) {
+  font: inherit;
+}
+.eq__pulsante,
+.eq__secondario {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border: 2px solid var(--color-accent);
+  border-radius: 0.25rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.eq__pulsante {
+  background: var(--color-accent);
+  color: var(--color-paper);
+}
+.eq__secondario {
+  background: var(--color-paper);
+  color: var(--color-accent);
+}
+.eq :is(button:disabled) {
+  opacity: 0.6;
+  cursor: wait;
+}
+.eq :is(button, input, textarea):focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.eq__testa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.eq__aiuto,
+.eq__scelta small {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+.eq__aiuto:empty,
+.eq__errore:empty,
+.eq__esito:empty,
+.eq__avviso:empty {
+  display: none;
+}
+.eq__avviso {
+  padding: var(--space-2) var(--space-3);
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, var(--color-leaf) 20%, var(--color-paper));
+  font-weight: 600;
+}
+
+.eq__modifiche {
+  margin: var(--space-3) 0;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--area-scheda);
+}
+.eq summary {
+  min-height: 48px;
+  align-content: center;
+  color: var(--color-wood);
+  font-weight: 600;
+  cursor: pointer;
+}
+.eq summary:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.eq__modifiche ul,
+.eq__lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.eq__modifiche li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border);
+}
+.eq__modifiche li:first-child {
+  border-top: 0;
+}
+.eq__modifiche li > p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.eq__etichetta {
+  padding: 0 var(--space-2);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-surface) 60%, var(--color-paper));
+  font-size: 0.875rem;
+}
+.eq__etichetta[data-mostra='rifiutata'] {
+  background: var(--color-accent);
+  color: var(--color-paper);
+}
+.eq__etichetta[data-mostra='online'] {
+  background: color-mix(in srgb, var(--color-leaf) 25%, var(--color-paper));
+}
+
+.eq__dialogo {
+  width: min(44rem, 100vw);
+  max-width: 100vw;
+  max-height: 100dvh;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--color-paper);
+  color: var(--color-text);
+}
+.eq__dialogo::backdrop {
+  background: rgb(43 27 18 / 0.6);
+}
+.eq__dialogo form {
+  display: flex;
+  flex-direction: column;
+  max-height: 100dvh;
+}
+.eq__testata,
+.eq__piede {
+  flex: none;
+  padding: var(--space-3);
+}
+.eq__testata {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--color-border);
+}
+.eq__testata h2:focus {
+  outline: none;
+}
+.eq__chiudi {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-wood);
+  cursor: pointer;
+}
+.eq__chiudi svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.eq__campi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-3);
+}
+.eq__gruppo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--area-scheda);
+}
+.eq__gruppo:is(details) {
+  display: block;
+  padding-block: 0;
+}
+.eq__gruppo:is(details)[open] {
+  padding-bottom: var(--space-3);
+}
+.eq__gruppo:is(details) > :not(summary) + * {
+  margin-top: var(--space-3);
+}
+.eq__campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.eq__foto {
+  align-items: flex-start;
+}
+.eq__foto img {
+  max-width: 100%;
+  max-height: 14rem;
+  border-radius: 0.25rem;
+}
+.eq__foto p {
+  margin: 0;
+}
+
+.eq :is(.eq__campo > label, .eq__nome, legend) {
+  padding: 0;
+  font-weight: 600;
+}
+.eq :is(input[type='text'], input[type='search'], textarea) {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2);
+  border: 1px solid var(--color-wood);
+  border-radius: 0.25rem;
+  background: var(--color-paper);
+  color: var(--color-text);
+  font-size: 1rem;
+  font-weight: 400;
+}
+/* A field the script moves to shows its label too. */
+.eq__campo :is(input, textarea) {
+  scroll-margin: 4rem;
+}
+.eq textarea {
+  resize: vertical;
+}
+.eq :is(input, textarea)[aria-invalid='true'] {
+  border: 2px solid var(--color-accent);
+}
+.eq fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.eq__scelte {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+}
+.eq__scelta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  cursor: pointer;
+}
+.eq__scelta:has(small) {
+  padding-block: var(--space-2);
+  line-height: 1.35;
+}
+.eq__scelta input {
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+.eq__scelta small {
+  display: block;
+}
+.eq__errore,
+.eq__esito {
+  margin: 0;
+  color: var(--color-accent);
+  font-weight: 600;
+}
+.eq__piede {
+  border-top: 1px solid var(--color-border);
+}
+.eq__azioni,
+.eq__esci {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.eq__esci p {
+  flex-basis: 100%;
+  margin: 0;
+  font-weight: 600;
+}
+@media (max-width: 600px) {
+  .eq__dialogo {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+  }
+  .eq__dialogo form {
+    height: 100dvh;
+  }
+  .eq__campi {
+    flex: 1;
+  }
+}
