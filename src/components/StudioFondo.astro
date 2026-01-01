@@ -1,0 +1,42 @@
+---
+// The studio's painted background (A-0.5-01) as a <picture>: used twice by the
+// studio page, once as the room and once inside the ledge's front lip, which
+// is redrawn over the canvas (0.5-T2). Both are the same URLs, so the browser
+// fetches each file once.
+export interface Fondo {
+  landscapeAvif: { src: string; srcset: string };
+  landscapeWebp: { src: string; srcset: string };
+  portraitAvif: { src: string; srcset: string };
+  portraitWebp: { src: string; srcset: string };
+  landscape: { width: number; height: number };
+  portrait: { width: number; height: number };
+}
+interface Props {
+  fondo: Fondo;
+  class?: string;
+  /** The image is larger than the screen (it covers it): sizes says how much larger. */
+  loading?: 'eager' | 'lazy';
+}
+const { fondo, class: className, loading = 'eager' } = Astro.props;
+// The room covers the scene, so it is at least as wide as the screen and, on a
+// screen shorter than the picture, as wide as the picture's width at the
+// screen's height.
+const sizes = '(orientation: portrait) max(100vw, 56vh), max(100vw, 179vh)';
+---
+<picture class={className}>
+  <source media="(orientation: portrait)" type="image/avif" srcset={fondo.portraitAvif.srcset} sizes={sizes} />
+  <source media="(orientation: portrait)" type="image/webp" srcset={fondo.portraitWebp.srcset} sizes={sizes} />
+  <source type="image/avif" srcset={fondo.landscapeAvif.srcset} sizes={sizes} />
+  <source type="image/webp" srcset={fondo.landscapeWebp.srcset} sizes={sizes} />
+  <img
+    src={fondo.landscapeWebp.src}
+    srcset={fondo.landscapeWebp.srcset}
+    sizes={sizes}
+    alt=""
+    width={fondo.landscape.width}
+    height={fondo.landscape.height}
+    loading={loading}
+    decoding="async"
+    draggable="false"
+  />
+</picture>

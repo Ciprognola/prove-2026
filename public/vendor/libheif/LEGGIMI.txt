@@ -1,0 +1,5 @@
+libheif libheif-bundle.mjs: the HEIC/HEIF decoder of "libheif-js" 1.23.5 (https://github.com/catdad-experiments/libheif-js),
+an Emscripten build of libheif (https://github.com/strukturag/libheif) with its WebAssembly inside.
+Licence: LGPL-3.0 (texts next to this file). The file is used UNMODIFIED, as a separate file, and loaded only
+when a visitor chooses a HEIC photo that their browser cannot open. To replace it, put another build of
+libheif with the same interface at /vendor/libheif/libheif-bundle.mjs.

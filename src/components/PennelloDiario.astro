@@ -1,0 +1,128 @@
+---
+// Marina's brush on the gallery floor (0.9-T2, D242): it opens her diary. The
+// corridor's client places it (pennello.mjs) and wakes it up when the visitor
+// stands in front of it. A placeholder drawing until the image review (D237).
+import disegno from '../../assets/placeholders/pennello.svg';
+import scena from '../data/corridoio-scena.json';
+import { t } from '../lib/strings';
+---
+
+<a
+  class="pennello"
+  href="/diario"
+  data-diario
+  data-pennello
+  aria-label={t('ingressi_diario.pennello')}
+  style={`--tocco: ${scena.pennello.toccoPx}px`}
+  draggable="false"
+  inert
+>
+  <img src={disegno.src} width={disegno.width} height={disegno.height} alt="" draggable="false" />
+  <svg class="pennello__luce" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 1l2.2 8.8L23 12l-8.8 2.2L12 23l-2.2-8.8L1 12l8.8-2.2z" /></svg>
+  <span class="pennello__nome" aria-hidden="true">{t('ingressi_diario.nome')}</span>
+</a>
+
+<style>
+  /* left and top: the middle of the brush, on the floor. */
+  .pennello {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: max(var(--lungo, 0px), var(--tocco));
+    height: var(--tocco);
+    transform: translate(-50%, -50%);
+    visibility: hidden;
+    pointer-events: auto;
+    color: var(--color-ink);
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .pennello img {
+    display: block;
+    width: var(--lungo, 0px);
+    max-width: none;
+    height: auto;
+    transform: rotate(var(--gira, 0deg));
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+
+  .pennello:is(:hover, :focus-visible) img {
+    filter: brightness(1.15) drop-shadow(0 0 5px var(--color-glow));
+  }
+
+  .pennello:focus-visible {
+    outline: 3px solid var(--color-glow);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  /* A glint on the bristles now and then says that it can be picked up. */
+  .pennello__luce {
+    position: absolute;
+    right: 4%;
+    top: 14%;
+    width: 16px;
+    height: 16px;
+    fill: #fff6d8;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .pennello:not([inert]) .pennello__luce {
+    animation: pennello-luce 4.5s ease-in-out 1.5s infinite;
+  }
+
+  @keyframes pennello-luce {
+    0%,
+    70%,
+    100% {
+      opacity: 0;
+      transform: scale(0.3) rotate(0deg);
+    }
+    85% {
+      opacity: 1;
+      transform: scale(1) rotate(45deg);
+    }
+  }
+
+  .pennello__nome {
+    position: absolute;
+    left: 50%;
+    bottom: 100%;
+    transform: translateX(-50%) rotate(-2deg);
+    padding: 0.1rem 0.5rem;
+    border-radius: 2px;
+    background: var(--color-paper);
+    box-shadow: 0 1px 4px rgb(40 22 10 / 0.35);
+    font-family: var(--font-serif);
+    font-size: 0.875rem;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Upright, the brush lies near the screen's side and under the painting. */
+  @media (orientation: portrait) {
+    .pennello__nome {
+      left: auto;
+      right: 0;
+      bottom: auto;
+      top: 90%;
+      transform: rotate(-2deg);
+    }
+  }
+
+  .pennello:is(:hover, :focus-visible) .pennello__nome {
+    opacity: 1;
+  }
+
+  /* Without the movement the glint stays, so the hint is not lost. */
+  @media (prefers-reduced-motion: reduce) {
+    .pennello:not([inert]) .pennello__luce {
+      animation: none;
+      opacity: 1;
+    }
+  }
+</style>

@@ -1,0 +1,603 @@
+---
+// The cart on "I miei quadri in vendita" (0.4-T4, D89–D91): a round cart
+// button in the wall scene's top-right corner and a drawer (native <dialog>)
+// with the chosen paintings and the purchase-request form. Rendered only on
+// that page (D89). The paintings come in as props, are written once as JSON
+// (`data-carrello-catalogo`), and `carrello-client.mjs` does the rest; every
+// visitor-facing string is rendered here from docs/copy-it.md. The page's
+// script starts it with the wall's preferences store (in-vendita.astro).
+import { getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import { CAMPI_INDIRIZZO } from '../lib/indirizzo.mjs';
+import { t } from '../lib/strings';
+
+interface Quadro {
+  slug: string;
+  numero: number;
+  titolo: string;
+  meta: string;
+  /** The price as shown on the wall ("150 €"), or null when hidden or missing. */
+  prezzo: string | null;
+  prezzo_eur: number | null;
+  immagine: ImageMetadata;
+}
+
+interface Props {
+  quadri: Quadro[];
+  page: string;
+}
+
+const { quadri, page } = Astro.props;
+
+const catalogo = await Promise.all(
+  quadri.map(async ({ slug, numero, titolo, meta, prezzo, prezzo_eur, immagine }) => {
+    const thumb = await getImage({ src: immagine, width: 160, format: 'webp', quality: 75 });
+    return { slug, numero, titolo, meta, prezzo, prezzo_eur, thumb: thumb.src };
+  }),
+);
+
+// `<` is escaped so a title can never close the script element.
+const json = JSON.stringify(catalogo).replace(/</g, '\\u003c');
+const id = (name: string) => `carrello-${name}`;
+
+/** The rest of the address, which the buyer may already give; abroad two of its fields have other names. */
+const INTERO = [
+  { campo: 'via', autocomplete: 'address-line1' },
+  { campo: 'cap', autocomplete: 'postal-code' },
+  { campo: 'provincia', autocomplete: 'address-level1' },
+] as const;
+const ESTERO: Record<string, string> = { cap: 'account.indirizzo.campo.cap_estero', provincia: 'account.indirizzo.campo.regione' };
+---
+
+<button
+  type="button"
+  class="carrello-pulsante"
+  data-carrello-apri
+  aria-haspopup="dialog"
+  data-testo-uno={t('carrello.apri_uno')}
+  data-testo-molti={t('carrello.apri')}
+  hidden
+>
+  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+    <path d="M3 4h2.5l2.2 10.2a1 1 0 0 0 1 .8h8.6a1 1 0 0 0 1-.76L20 8H6.2" />
+    <circle cx="9.5" cy="19" r="1.4" />
+    <circle cx="17" cy="19" r="1.4" />
+  </svg>
+  <span class="carrello-pulsante__conta" data-carrello-conta aria-hidden="true"></span>
+</button>
+
+<script type="application/json" data-carrello-catalogo set:html={json} />
+
+<dialog
+  class="carrello"
+  data-carrello-dialog
+  aria-labelledby={id('titolo')}
+  data-pagina={page}
+  data-testo-rimuovi={t('carrello.rimuovi')}
+  data-testo-su-richiesta={t('carrello.prezzo_su_richiesta')}
+  data-testo-totale={t('carrello.totale')}
+  data-testo-prezzo={t('quadro.prezzo')}
+  data-testo-non-disponibili={t('carrello.non_disponibili')}
+  data-testo-riservati={t('carrello.riservati')}
+  data-testo-aggiornata={t('carrello.aggiornata')}
+  data-testo-dentro={t('carrello.dentro')}
+  data-testo-errore={t('contact.error')}
+  data-testo-limite={t('contact.error_rate')}
+  data-testo-sconto={t('sconti.prezzo.carrello.riga')}
+  data-testo-sconto-prezzo={t('sconti.prezzo.carrello.invece')}
+  data-testo-sconto-uno={t('sconti.prezzo.carrello.usa_uno')}
+  data-testo-sconto-piu={t('sconti.prezzo.carrello.usa_piu')}
+  data-testo-sconto-impegnato={t('sconti.prezzo.carrello.impegnato')}
+  data-testo-sconto-fatto={t('sconti.prezzo.carrello.fatto')}
+  data-testo-sconto-no={t('sconti.prezzo.carrello.no')}
+  data-testo-coda={t('posta.coda.richiesta')}
+  data-testo-coda-limite={t('posta.coda.richiesta_limite')}
+>
+  <div class="carrello__pannello">
+    <div class="carrello__testata">
+      <h2 id={id('titolo')}>{t('carrello.titolo')}</h2>
+      <button type="button" class="carrello__chiudi" data-carrello-chiudi aria-label={t('carrello.chiudi')}>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </div>
+
+    <p class="carrello__avviso" data-carrello-avviso role="status" aria-live="polite"></p>
+
+    <p class="carrello__vuoto" data-carrello-vuoto tabindex="-1" hidden>{t('carrello.vuoto')}</p>
+    <p class="carrello__successo" data-carrello-successo tabindex="-1" hidden>{t('carrello.successo')}</p>
+
+    <div class="carrello__corpo" data-carrello-corpo>
+      <ul class="carrello__lista" data-carrello-lista tabindex="-1"></ul>
+      {/* D360 (0.9-T3): the account's free discounts, an estimate until the request is stored. */}
+      <div class="carrello__conto" aria-live="polite">
+        <p class="carrello__sconto-riga" data-carrello-sconto-riga hidden></p>
+        <p class="carrello__totale" data-carrello-totale hidden></p>
+      </div>
+      <div class="carrello__sconto" data-carrello-sconto hidden>
+        <label>
+          <input type="checkbox" data-carrello-sconto-usa aria-describedby={id('sconto-nota')} checked />
+          <span data-carrello-sconto-testo></span>
+        </label>
+        <p class="carrello__nota" id={id('sconto-nota')} data-carrello-sconto-nota data-usa={t('sconti.prezzo.carrello.nota')} data-tieni={t('sconti.prezzo.carrello.tieni')} data-tieni-tutti={t('sconti.prezzo.carrello.tieni_tutti')}></p>
+      </div>
+      <p class="carrello__nota" data-carrello-sconto-impegnato hidden></p>
+      <p class="carrello__nota" data-carrello-sconto-fuori hidden>
+        {t('sconti.prezzo.carrello.fuori')}{' '}<button type="button" class="carrello__accedi" data-carrello-accedi>{t('nav.accedi')}</button>
+      </p>
+      <p class="carrello__nota">{t('carrello.nota')} {t('carrello.non_riserva')}</p>
+
+      <form class="carrello__form" data-carrello-form novalidate>
+        {/* D298 (0.7-T13): signed in, this line takes the place of name and email. */}
+        <p class="carrello__mittente" data-carrello-mittente data-testo={t('carrello.mittente')} hidden></p>
+        <div class="carrello__campo" data-carrello-campo="nome">
+          <label for={id('nome')}>{t('contact.name')}</label>
+          <input id={id('nome')} name="name" type="text" required maxlength="100" autocomplete="name" aria-describedby={id('nome-errore')} />
+          <span
+            class="carrello__errore"
+            id={id('nome-errore')}
+            data-carrello-errore="name"
+            data-msg-required={t('contact.required')}
+            data-msg-too_long={t('contact.too_long')}
+          ></span>
+        </div>
+
+        <div class="carrello__campo" data-carrello-campo="email">
+          <label for={id('email')}>{t('contact.email')}</label>
+          <input id={id('email')} name="email" type="email" required maxlength="254" autocomplete="email" aria-describedby={id('email-errore')} />
+          <span
+            class="carrello__errore"
+            id={id('email-errore')}
+            data-carrello-errore="email"
+            data-msg-required={t('contact.required')}
+            data-msg-too_long={t('contact.too_long')}
+            data-msg-email_invalid={t('contact.email_invalid')}
+          ></span>
+        </div>
+
+        {/* D390 (0.9.1-T6): where the parcel goes, so the shipping is weighed before the answer. The other countries are added by the script. */}
+        <fieldset class="carrello__luogo">
+          <legend>{t('carrello.luogo')}</legend>
+          <p class="carrello__nota">{t('carrello.luogo.perche')}</p>
+          <div class="carrello__campo">
+            <label for={id('paese')}>{t('account.indirizzo.campo.paese')}</label>
+            <select id={id('paese')} name="paese" required autocomplete="country" aria-describedby={id('paese-errore')}>
+              <option value="IT" selected>Italia</option>
+            </select>
+            <span class="carrello__errore" id={id('paese-errore')} data-carrello-errore="paese" data-msg-manca={t('account.indirizzo.sbagliato.paese')} data-msg-sbagliato={t('account.indirizzo.sbagliato.paese')}></span>
+          </div>
+          <div class="carrello__campo">
+            <label for={id('citta')}>{t('account.indirizzo.campo.citta')}</label>
+            <input id={id('citta')} name="citta" type="text" required maxlength={CAMPI_INDIRIZZO.citta} autocomplete="address-level2" aria-describedby={id('citta-errore')} />
+            <span class="carrello__errore" id={id('citta-errore')} data-carrello-errore="citta" data-msg-manca={t('contact.required')} data-msg-lungo={t('contact.too_long')}></span>
+          </div>
+          <details class="carrello__intero" data-carrello-intero>
+            <summary>{t('carrello.luogo.intero')}</summary>
+            <p class="carrello__nota">
+              {t('carrello.luogo.intero_nota')}{' '}<a href="/note-legali#indirizzo" target="_blank">{t('account.indirizzo.privacy_link')}</a>
+            </p>
+            {
+              INTERO.map(({ campo, autocomplete }) => (
+                <div class="carrello__campo">
+                  <label for={id(campo)} data-italia={t(`account.indirizzo.campo.${campo}`)} data-estero={t(ESTERO[campo] ?? `account.indirizzo.campo.${campo}`)}>{t(`account.indirizzo.campo.${campo}`)}</label>
+                  <input id={id(campo)} name={campo} type="text" maxlength={CAMPI_INDIRIZZO[campo]} autocomplete={autocomplete} aria-describedby={id(`${campo}-errore`)} />
+                  <span class="carrello__errore" id={id(`${campo}-errore`)} data-carrello-errore={campo} data-msg-manca={t('account.indirizzo.manca')} data-msg-lungo={t('contact.too_long')} data-msg-sbagliato={t('account.indirizzo.sbagliato.cap')}></span>
+                </div>
+              ))
+            }
+          </details>
+        </fieldset>
+
+        <div class="carrello__campo">
+          <label for={id('messaggio')}>{t('carrello.messaggio')}</label>
+          <textarea id={id('messaggio')} name="message" rows="4" maxlength="4000" aria-describedby={id('messaggio-errore')}></textarea>
+          <span class="carrello__errore" id={id('messaggio-errore')} data-carrello-errore="message" data-msg-too_long={t('contact.too_long')}></span>
+        </div>
+
+        <p class="carrello__privacy">
+          {t('contact.privacy')}{' '}<span data-carrello-nota-account>{t('carrello.nota_account')}</span>
+        </p>
+
+        <input type="hidden" name="started_at" data-carrello-started-at />
+        <div class="carrello__esca" aria-hidden="true">
+          <label for={id('sito')}>Sito web</label>
+          <input id={id('sito')} name="website" type="text" tabindex="-1" autocomplete="off" />
+        </div>
+
+        <button
+          type="submit"
+          class="carrello__invia"
+          data-carrello-invia
+          data-label-send={t('carrello.invia')}
+          data-label-sending={t('contact.sending')}
+        >{t('carrello.invia')}</button>
+      </form>
+    </div>
+  </div>
+</dialog>
+
+<style>
+  .carrello__lista:focus {
+    outline: none;
+  }
+
+  .carrello-pulsante {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    z-index: 4;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--color-paper) 88%, transparent);
+    color: var(--color-wood);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+    cursor: pointer;
+  }
+  .carrello-pulsante[hidden] {
+    display: none;
+  }
+  .carrello-pulsante svg,
+  .carrello__chiudi svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .carrello-pulsante__conta {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    min-width: 1.35rem;
+    height: 1.35rem;
+    padding: 0 0.3rem;
+    border-radius: 999px;
+    background: var(--color-accent);
+    color: var(--color-paper);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.35rem;
+    text-align: center;
+  }
+
+  /* The drawer: a panel at the right edge, full height, sliding in. */
+  .carrello {
+    position: fixed;
+    inset: 0 0 0 auto;
+    margin: 0;
+    padding: 0;
+    width: min(26rem, 100%);
+    max-width: 100%;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    background: var(--color-bg);
+    color: var(--color-text);
+    box-shadow: -4px 0 24px rgb(0 0 0 / 0.25);
+    transform: translateX(0);
+    transition:
+      transform 0.25s ease,
+      overlay 0.25s allow-discrete,
+      display 0.25s allow-discrete;
+  }
+  .carrello:not([open]) {
+    transform: translateX(100%);
+  }
+  @starting-style {
+    .carrello[open] {
+      transform: translateX(100%);
+    }
+  }
+  .carrello::backdrop {
+    background: color-mix(in srgb, var(--color-ink) 55%, transparent);
+    transition:
+      opacity 0.25s ease,
+      overlay 0.25s allow-discrete,
+      display 0.25s allow-discrete;
+  }
+  .carrello:not([open])::backdrop {
+    opacity: 0;
+  }
+  @starting-style {
+    .carrello[open]::backdrop {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .carrello,
+    .carrello::backdrop {
+      transition: none;
+    }
+  }
+
+  .carrello__pannello {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    height: 100%;
+    padding: var(--space-3) var(--space-3) var(--space-4);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .carrello__testata {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .carrello__testata h2 {
+    margin: 0;
+    font-size: 1.375rem;
+  }
+  .carrello__chiudi {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-text);
+    cursor: pointer;
+  }
+
+  .carrello__avviso {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border-radius: 0.25rem;
+    font-weight: 600;
+    background: color-mix(in srgb, var(--color-accent) 20%, var(--color-paper));
+    color: var(--color-ink);
+  }
+  .carrello__avviso[data-tono='info'] {
+    background: color-mix(in srgb, var(--color-leaf) 15%, var(--color-paper));
+  }
+  .carrello__avviso:empty {
+    display: none;
+  }
+  .carrello__vuoto,
+  .carrello__successo {
+    margin: 0;
+    font-weight: 600;
+  }
+  .carrello__vuoto[hidden],
+  .carrello__successo[hidden],
+  .carrello__totale[hidden] {
+    display: none;
+  }
+
+  .carrello__corpo {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .carrello__corpo[hidden] {
+    display: none;
+  }
+
+  .carrello__lista {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* The rows are built by carrello-client.mjs, so they carry no Astro scope attribute: :global. */
+  .carrello :global(.carrello__riga) {
+    display: grid;
+    grid-template-columns: 64px 1fr auto;
+    align-items: center;
+    gap: var(--space-3);
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--color-border);
+  }
+  .carrello :global(.carrello__riga) :global(img) {
+    display: block;
+    width: 64px;
+    height: 64px;
+    object-fit: cover;
+    border-radius: 0.25rem;
+    background: var(--muro-ombra);
+  }
+  .carrello :global(.carrello__riga-testo) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+  .carrello :global(.carrello__riga-titolo) {
+    font-family: var(--font-serif);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .carrello :global(.carrello__riga-meta),
+  .carrello :global(.carrello__riga-prezzo) {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+  }
+  .carrello :global(.carrello__riga-prezzo) {
+    font-weight: 600;
+    color: var(--color-text);
+  }
+  .carrello :global(.carrello__rimuovi) {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-text);
+    font-size: 1.25rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .carrello__sconto-riga,
+  .carrello__totale {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+  .carrello__sconto-riga {
+    margin-bottom: var(--space-1);
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+  }
+  .carrello :global(.carrello__sconto-valore) {
+    flex: none;
+    font-weight: 600;
+  }
+  .carrello__sconto label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .carrello__sconto input {
+    flex: none;
+    width: 1.375rem;
+    height: 1.375rem;
+    accent-color: var(--color-accent);
+  }
+  .carrello__sconto[hidden],
+  .carrello__sconto-riga[hidden],
+  .carrello__nota[hidden] {
+    display: none;
+  }
+  .carrello__accedi {
+    min-height: 44px;
+    padding: 0 var(--space-1);
+    border: 0;
+    background: none;
+    color: var(--color-accent);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .carrello__nota,
+  .carrello__privacy {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+  }
+
+  .carrello__form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .carrello__campo {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  .carrello__luogo,
+  .carrello__intero[open] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .carrello__luogo {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .carrello__luogo legend {
+    float: left;
+    padding: 0;
+    font-family: var(--font-serif);
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+  .carrello__intero summary {
+    padding: 0.625rem 0;
+    color: var(--color-wood);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .carrello__intero .carrello__campo {
+    margin-top: var(--space-2);
+  }
+  .carrello__campo[hidden],
+  .carrello__mittente[hidden] {
+    display: none;
+  }
+  .carrello__mittente {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .carrello__campo label {
+    font-weight: 600;
+  }
+  .carrello__campo input,
+  .carrello__campo select,
+  .carrello__campo textarea {
+    width: 100%;
+    min-height: 44px;
+    padding: var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: 0.25rem;
+    background: var(--color-paper);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 1rem;
+  }
+  .carrello__campo textarea {
+    min-height: 6rem;
+    resize: vertical;
+  }
+  .carrello__errore {
+    min-height: 1.25em;
+    color: var(--color-accent);
+    font-size: 0.875rem;
+  }
+  .carrello__errore:empty {
+    display: none;
+  }
+
+  /* Honeypot: invisible to sighted and screen-reader users alike. */
+  .carrello__esca {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .carrello__invia {
+    align-self: flex-start;
+    min-height: 44px;
+    padding: var(--space-2) var(--space-4);
+    border: none;
+    border-radius: 999px;
+    background: var(--color-accent);
+    color: var(--color-paper);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .carrello__invia:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+</style>
