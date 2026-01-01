@@ -1,0 +1,37 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { daFare, piuAmati, statoVendite, totalePubblicita } from './inizio.mjs';
+import { parseCopy } from './copy-parse.mjs';
+
+const voce = (id, altro) => ({ tipo: 'acquisto', id, nome: `N${id}`, sintesi: 'Hana', posta: 'risposta', domande: 0, pagamento: false, emailFerma: false, ...altro });
+const consegna = (id, ...stati) => ({ tipo: 'acquisto', id, nome: `N${id}`, cose: stati.map((stato, i) => ({ titolo: `Q${i}`, modo: 'spedizione', stato })) });
+
+test('each request is under what it waits for; answered and travelling ones are not', () => {
+  const r = daFare({
+    voci: [voce('a'), voce('b', { posta: 'da-rispondere' }), voce('c', { posta: 'nuova' }), voce('d', { posta: 'da-completare', domande: 1, pagamento: true }), voce('e', { posta: 'da-completare', pagamento: true }), voce('f', { emailFerma: true }), voce('g', { posta: 'da-completare' })],
+    consegne: [consegna('h', 'spedita', null), consegna('i', 'spedita'), consegna('l', 'pronta')],
+  });
+  assert.deepEqual(r.rispondi.map((v) => [v.id, v.perche]), [['b', 'rispondi'], ['c', 'acquisto'], ['d', 'domanda'], ['f', 'email_ferma'], ['g', 'completa']]);
+  assert.deepEqual(r.pagamenti.map((v) => v.id), ['d', 'e']);
+  assert.deepEqual(r.consegne.map((v) => [v.id, v.sintesi]), [['h', 'Q1']]);
+  assert.equal(r.inViaggio, 3);
+});
+
+test('every reason has its words', () => {
+  const testi = parseCopy(readFileSync('docs/copy-it.md', 'utf8'));
+  for (const p of ['email_ferma', 'domanda', 'acquisto', 'commissione', 'messaggio', 'rispondi', 'completa']) assert.ok(testi[`area.inizio.perche.${p}`], p);
+});
+
+test('what an offer holds now corrects only what is published as available', () => {
+  assert.deepEqual(statoVendite({ a: 'disponibile', b: 'disponibile', c: 'venduto', d: 'riservato' }, { b: 'riservato', c: 'riservato', altro: 'venduto' }), { disponibile: 1, riservato: 2, venduto: 1 });
+});
+
+test('the most loved paintings, without those nobody chose', () => {
+  assert.deepEqual(piuAmati({ a: 1, b: 5, c: 0, d: 1 }, 2), [{ slug: 'b', n: 5 }, { slug: 'a', n: 1 }]);
+});
+
+test('the campaigns together', () => {
+  assert.deepEqual(totalePubblicita({ visite: 200, campagne: [{ n: 30, richieste: 1 }, { n: 20, richieste: 0 }] }), { visite: 50, percento: 25, richieste: 1 });
+  assert.equal(totalePubblicita({ visite: 0, campagne: [] }).percento, 0);
+});

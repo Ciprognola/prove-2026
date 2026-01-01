@@ -1,0 +1,183 @@
+---
+// One page of Marina's diary (0.9, ADR-018): the same markup for the book and for the
+// reading version. Video and audio download nothing before they are played.
+// `data-scopri`: what appears while the visitor reads (0.9-T1, diario-client.mjs).
+import { render } from 'astro:content';
+import { Picture } from 'astro:assets';
+import { fileDiario, type PaginaDiario } from '../lib/diario';
+import { t } from '../lib/strings';
+
+interface Props {
+  pagina: PaginaDiario;
+}
+
+const { pagina } = Astro.props;
+const { titolo, foto, video, audio, da_confermare } = pagina.data;
+const { Content } = await render(pagina);
+const idTitolo = `diario-${pagina.id}`;
+---
+
+<article class="pagina-diario" data-pagina={pagina.id} aria-labelledby={idTitolo}>
+  <h2 id={idTitolo}>{titolo}</h2>
+  {
+    foto.length > 0 && (
+      <div class:list={['pagina-diario__foto', foto.length > 1 && 'pagina-diario__foto--piu']}>
+        {foto.map(({ file, alt, didascalia }) => (
+          <figure data-scopri style={`--rapporto: ${(file.width / file.height).toFixed(4)}`}>
+            <Picture src={file} alt={alt} widths={[360, 720, 1080].filter((w) => w < file.width).concat(file.width)} sizes="(max-width: 720px) 90vw, 560px" formats={['avif', 'webp']} loading="lazy" draggable="false" />
+            {didascalia && <figcaption>{didascalia}</figcaption>}
+          </figure>
+        ))}
+      </div>
+    )
+  }
+  {
+    video && (
+      <div class="pagina-diario__foto">
+        <div class="pagina-diario__video" data-scopri style={`--rapporto: ${(video.copertina.width / video.copertina.height).toFixed(4)}`}>
+          <video controls playsinline preload="none" poster={video.copertina.src} width={video.copertina.width} height={video.copertina.height} aria-label={video.descrizione}>
+            <source src={fileDiario(pagina.id, video.file)} type="video/mp4" />
+          </video>
+        </div>
+      </div>
+    )
+  }
+  <div class="pagina-diario__testo"><Content /></div>
+  {
+    audio && (
+      <>
+        <audio controls preload="none" src={fileDiario(pagina.id, audio.file)} aria-label={titolo} />
+        <details>
+          <summary>{t('diario.audio.parole')}</summary>
+          <p>{audio.testo}</p>
+        </details>
+      </>
+    )
+  }
+  {da_confermare.length > 0 && <p class="pagina-diario__prova">{t('diario.prova')}</p>}
+</article>
+
+<style>
+  /* `--foto` is the tallest a picture may be: the book lowers it until the page fits. */
+  .pagina-diario {
+    --foto: 34rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    font-size: 1.25rem;
+    line-height: 1.45;
+    color: #3b2418;
+    font-family: var(--font-serif);
+  }
+
+  .pagina-diario h2 {
+    margin: 0;
+    font: 700 2.6rem/1.02 'Caveat', cursive;
+    color: #7a2b26;
+    text-wrap: balance;
+  }
+
+  .pagina-diario__testo :global(p) {
+    margin: 0;
+  }
+
+  /* The first letter, as in an old storybook. */
+  .pagina-diario__testo :global(p:first-child::first-letter) {
+    float: left;
+    padding: 0.04em 0.09em 0 0;
+    font: 600 3.05em/0.8 var(--font-serif);
+    color: #8a2f2a;
+  }
+
+  .pagina-diario__testo :global(p + p) {
+    margin-top: 0.6em;
+  }
+
+  .pagina-diario__foto {
+    display: grid;
+    justify-items: center;
+    padding-top: 12px;
+  }
+
+  .pagina-diario__foto--piu {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+    align-items: start;
+  }
+
+  .pagina-diario__foto--piu figure:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  /* A print glued to the page with a strip of tape; its caption is written on the page. */
+  .pagina-diario figure {
+    width: 100%;
+    margin: 0;
+  }
+
+  .pagina-diario :global(picture),
+  .pagina-diario__video {
+    position: relative;
+    display: block;
+    width: min(96%, calc(var(--foto) * var(--rapporto) + 16px));
+    margin: 0 auto;
+    padding: 8px;
+    background: #fff;
+    box-shadow: 0 4px 10px rgb(50 25 10 / 0.28);
+  }
+
+  .pagina-diario :global(picture) {
+    transform: rotate(-1.4deg);
+  }
+
+  .pagina-diario figure:nth-child(2n) :global(picture) {
+    transform: rotate(1.8deg);
+  }
+
+  .pagina-diario :global(picture)::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    top: -12px;
+    left: calc(50% - 42px);
+    width: 84px;
+    height: 24px;
+    background: rgb(232 192 120 / 0.82);
+    transform: rotate(-3deg);
+  }
+
+  .pagina-diario :global(img),
+  .pagina-diario video {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .pagina-diario figcaption {
+    padding-top: 8px;
+    font: 500 1.45rem/1.1 'Caveat', cursive;
+    text-align: center;
+  }
+
+  .pagina-diario audio {
+    width: 100%;
+    min-height: 54px;
+  }
+
+  .pagina-diario details p {
+    margin: 0;
+  }
+
+  .pagina-diario summary {
+    min-height: 44px;
+    align-content: center;
+    cursor: pointer;
+  }
+
+  .pagina-diario__prova {
+    margin: auto 0 0;
+    font-size: 0.9375rem;
+    font-family: var(--font-sans);
+    color: #65492f;
+  }
+</style>

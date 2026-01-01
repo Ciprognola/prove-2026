@@ -1,0 +1,22 @@
+{
+  "nota": "0.5-T5, D148; inside the studio since 0.9-T13. The visitor's painting on the cut-out easel A-0.5-02. 'sprite' values are fractions of the sprite image (828 x 2283), measured by the PM from A-0.5-01 and src/data/studio-scena.json. 'piazzamento' values are fractions of each hall image: cx = the easel's centre, piedi = where its feet touch the floor, altezza = the sprite's height, tettoMin = the highest point the painting may reach, apertura = the left and right edges of the studio's opening between the door leaves (a painting never passes them), togli = the top of the 'Togli il quadro' button. The PO may edit these numbers on GitHub to move the easel, with no AI session; keep it inside the middle exit of ingresso-uscite.json (a test checks it). 'toppa' is the picture that covers the easel painted in the hall image while the visitor's own is shown: it belongs to that hall image and goes away with a hall whose studio is empty (D222).",
+  "sprite": {
+    "src": "assets/approved/A-0.5-02-cavalletto.png",
+    "larghezza": 828,
+    "altezza": 2283,
+    "easelTop": 0.0009,
+    "easelBottom": 0.9868,
+    "ledgeTop": 0.5346,
+    "ledgeLeft": 0.0545,
+    "ledgeRight": 0.9419,
+    "mastCentre": 0.5012
+  },
+  "piazzamento": {
+    "orizzontale": { "cx": 0.502, "piedi": 0.6963, "altezza": 0.329, "tettoMin": 0.3275, "apertura": [0.4382, 0.5658], "togli": 0.757 },
+    "verticale": { "cx": 0.5015, "piedi": 0.5648, "altezza": 0.1085, "tettoMin": 0.4468, "apertura": [0.4365, 0.5664], "togli": 0.613 }
+  },
+  "toppa": {
+    "orizzontale": { "left": 0.45985, "top": 0.39616, "width": 0.06123, "height": 0.27767 },
+    "verticale": { "left": 0.45866, "top": 0.46584, "width": 0.06250, "height": 0.09175 }
+  }
+}
