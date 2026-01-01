@@ -1,0 +1,122 @@
+// The journey of a purchase in Marina's inbox (0.9.1-T5, D388, ADR-015): which of
+// the five steps each painting is at, who moves next, and the one thing to do.
+// It stores nothing: every step is read from the offer's or the commission's
+// state, the payment the buyer declared and the shipment. Pure: no DOM, no network.
+import { pagamentoDaControllare, statoOfferta } from './offerte.mjs';
+
+export const TAPPE = ['richiesta', 'risposta', 'pagamento', 'spedizione', 'consegna'];
+
+/**
+ * What can come next, the most urgent first → who moves. `null`: nobody, it is over.
+ * Each has its words in docs/copy-it.md, `area.posta.prossimo.*`.
+ */
+export const PROSSIMI = {
+  pagamento: 'te',
+  scaduta_pagata: 'te',
+  rispondi: 'te',
+  scritto: 'te',
+  domanda: 'te',
+  email_ferma: 'te',
+  prepara: 'te',
+  spedisci: 'te',
+  indirizzo: 'cliente',
+  viaggio: 'cliente',
+  attesa: 'cliente',
+  consegnato: null,
+  superata: null,
+  scaduta: null,
+  rifiutata: null,
+};
+const ORDINE = Object.keys(PROSSIMI);
+const primo = (parole) => parole.reduce((a, b) => (ORDINE.indexOf(b) < ORDINE.indexOf(a) ? b : a));
+/** Closed without a sale: no step to draw. */
+const SENZA_VENDITA = ['superata', 'scaduta', 'rifiutata'];
+
+/**
+ * One painting, or a commission, as the list and the open request describe it.
+ * @typedef {{ titolo: string | null, stato: string, importo_eur?: number | null, pagamento_il?: string | null, pagabile_fino?: string | null,
+ *   domanda?: boolean, modo: string, passo: string | null }} Cosa `passo`: the shipment's step; `pagabile_fino`: only an offer has it
+ */
+
+/** Where one painting is: `tappa` is the step under way in TAPPE, 5 when all are done. */
+export function tappaDi(cosa, ora, { indirizzo = null } = {}) {
+  // A commission has no 14 days: only an offer runs out.
+  const stato = cosa.pagabile_fino ? statoOfferta(cosa, ora) : cosa.stato;
+  if (stato === 'inviata') return { tappa: 1, cosa: 'rispondi' };
+  if (stato === 'scaduta' && pagamentoDaControllare(cosa)) return { tappa: 2, cosa: 'scaduta_pagata' };
+  if (SENZA_VENDITA.includes(stato)) return { tappa: null, cosa: stato };
+  if (stato !== 'pagata') return { tappa: 2, cosa: pagamentoDaControllare(cosa) ? 'pagamento' : 'attesa' };
+  if (cosa.passo === 'consegnata') return { tappa: TAPPE.length, cosa: 'consegnato' };
+  if (cosa.passo === 'spedita' || cosa.passo === 'pronta') return { tappa: 4, cosa: 'viaggio' };
+  if (cosa.passo !== 'preparazione') return { tappa: 3, cosa: 'prepara' };
+  return { tappa: 3, cosa: cosa.modo === 'spedizione' && indirizzo === false ? 'indirizzo' : 'spedisci' };
+}
+
+/**
+ * The journey of one request.
+ * @param {{ cose: Cosa[], indirizzo?: boolean | null, scritto?: boolean, emailFerma?: boolean }} richiesta
+ *   `indirizzo`: false when the buyer still has to write it; `scritto`: the last word is the customer's
+ * @returns {{ gruppi: object[], chiusi: { titolo: string | null, cosa: string }[], prossimo: { cosa: string, chi: 'te' | 'cliente' | null, modo: string, fino: string | null }, sezione: 'te' | 'cliente' | 'conclusi' }}
+ *   `gruppi`: the paintings at the same point together, the most urgent first; `chiusi`: those that ended without a sale
+ */
+export function percorsoAcquisto({ cose, indirizzo = null, scritto = false, emailFerma = false }, ora) {
+  const punti = cose.map((c) => ({ ...tappaDi(c, ora, { indirizzo }), modo: c.modo, titolo: c.titolo, importo: Number(c.importo_eur) || 0, fino: c.pagabile_fino ?? null }));
+  const gruppi = new Map();
+  for (const p of punti.filter((x) => x.tappa !== null)) {
+    const chiave = `${p.cosa}/${p.modo}`;
+    const g = gruppi.get(chiave) ?? { tappa: p.tappa, cosa: p.cosa, chi: PROSSIMI[p.cosa], modo: p.modo, titoli: [], importo: 0, fino: p.fino };
+    if (p.titolo) g.titoli.push(p.titolo);
+    g.importo += p.importo;
+    if (p.fino && new Date(p.fino) < new Date(g.fino)) g.fino = p.fino;
+    gruppi.set(chiave, g);
+  }
+  const inFila = [...gruppi.values()].sort((a, b) => ORDINE.indexOf(a.cosa) - ORDINE.indexOf(b.cosa));
+  const parole = [
+    ...punti.map((p) => p.cosa),
+    ...(scritto ? ['scritto'] : []),
+    ...(cose.some((c) => c.domanda) ? ['domanda'] : []),
+    ...(emailFerma ? ['email_ferma'] : []),
+  ];
+  const cosa = parole.length > 0 ? primo(parole) : 'rifiutata';
+  const suo = inFila.find((g) => g.cosa === cosa) ?? inFila[0];
+  const chi = PROSSIMI[cosa];
+  return {
+    gruppi: inFila,
+    chiusi: punti.filter((p) => p.tappa === null).map(({ titolo, cosa: come }) => ({ titolo, cosa: come })),
+    prossimo: { cosa, chi, modo: suo?.modo ?? 'spedizione', fino: cosa === 'attesa' ? (suo?.fino ?? null) : null },
+    sezione: chi ?? 'conclusi',
+  };
+}
+
+/** Something paid and not delivered whose request is filed away (D316): the same card, from `consegne`. */
+export const voceDaConsegna = (c) => ({
+  tipo: c.tipo,
+  id: c.id,
+  nome: c.nome,
+  data: c.dal,
+  sintesi: c.cose.map((o) => o.titolo).filter(Boolean).join(', '),
+  posta: 'archiviata',
+  indirizzo: c.indirizzo,
+  cose: c.cose.map((o) => ({ titolo: o.titolo, stato: 'pagata', modo: o.modo, passo: o.stato })),
+});
+
+/**
+ * The purchases of the inbox, each with its `percorso`, under who has to move:
+ * payments to check first, then the newest. What is filed away but not delivered joins them.
+ * @param {{ voci: object[], consegne?: object[] }} posta
+ */
+export function acquistiInOrdine({ voci, consegne = [] }, ora) {
+  const presenti = new Set(voci.map((v) => v.id));
+  const tutte = [...voci.filter((v) => v.tipo !== 'messaggio'), ...consegne.filter((c) => !presenti.has(c.id)).map(voceDaConsegna)]
+    .map((v) => ({ ...v, percorso: percorsoAcquisto(v, ora) }));
+  const urgente = (v) => (['pagamento', 'scaduta_pagata'].includes(v.percorso.prossimo.cosa) ? 0 : 1);
+  tutte.sort((a, b) => urgente(a) - urgente(b) || new Date(b.data).getTime() - new Date(a.data).getTime());
+  const sezione = (nome) => tutte.filter((v) => v.percorso.sezione === nome);
+  return { te: sezione('te'), cliente: sezione('cliente'), conclusi: sezione('conclusi') };
+}
+
+/** The words of a next step in `area.posta.prossimo.*`: leaving and travelling are said by how it travels. */
+export const chiaveProssimo = ({ cosa, modo }) => (cosa === 'viaggio' || cosa === 'spedisci' ? `${cosa}.${modo}` : cosa);
+
+/** The name of a step: a painting that is not shipped gets ready instead. */
+export const chiaveTappa = (tappa, modo) => (tappa === 'spedizione' && modo !== 'spedizione' ? 'pronto' : tappa);

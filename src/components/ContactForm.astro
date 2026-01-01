@@ -1,0 +1,260 @@
+---
+// Shared contact form markup (0.2-T17): rendered both inside the global
+// dialog (ContactDialog.astro, JS-enhanced popup) and directly in
+// /contatti's body (works with a real POST when JS is off). `idPrefix`
+// keeps element ids unique when both copies exist in the same document
+// (every page includes the dialog; /contatti also has its own inline
+// copy). `page` is baked in at build time from `Astro.url.pathname` of
+// whichever page renders this — correct per static page, no JS required.
+import { t } from '../lib/strings';
+import { STARTED_AT_SENZA_JS } from '../lib/contact-spam-checks.mjs';
+
+interface Props {
+  idPrefix: string;
+  page: string;
+}
+
+const { idPrefix, page } = Astro.props;
+const fieldId = (name: string) => `${idPrefix}-contact-${name}`;
+---
+
+<div class="contact-form__wrapper" data-contact-wrapper>
+<form
+  class="contact-form"
+  data-contact-form
+  method="post"
+  action="/api/contact"
+  novalidate
+>
+  <p
+    class="contact-form__status"
+    data-contact-status
+    role="status"
+    aria-live="polite"
+    data-msg-error={t('contact.error')}
+    data-msg-rate_limited={t('contact.error_rate')}
+  ></p>
+
+  <p class="contact-form__intro">{t('contact.intro')}</p>
+
+  {/* 0.9.1-T3: signed in, this line takes the place of name and email, as in the cart (D298). */}
+  <p class="contact-form__mittente" data-contact-mittente data-testo={t('contact.mittente')} hidden></p>
+
+  <div class="contact-form__field" data-contact-field="name">
+    <label for={fieldId('name')}>{t('contact.name')}</label>
+    <input
+      id={fieldId('name')}
+      name="name"
+      type="text"
+      required
+      maxlength="100"
+      autocomplete="name"
+      aria-describedby={fieldId('name-error')}
+    />
+    <span
+      class="contact-form__error"
+      id={fieldId('name-error')}
+      data-contact-error="name"
+      aria-live="polite"
+      data-msg-required={t('contact.required')}
+      data-msg-too_long={t('contact.too_long')}
+    ></span>
+  </div>
+
+  <div class="contact-form__field" data-contact-field="email">
+    <label for={fieldId('email')}>{t('contact.email')}</label>
+    <input
+      id={fieldId('email')}
+      name="email"
+      type="email"
+      required
+      maxlength="254"
+      autocomplete="email"
+      aria-describedby={fieldId('email-error')}
+    />
+    <span
+      class="contact-form__error"
+      id={fieldId('email-error')}
+      data-contact-error="email"
+      aria-live="polite"
+      data-msg-required={t('contact.required')}
+      data-msg-too_long={t('contact.too_long')}
+      data-msg-email_invalid={t('contact.email_invalid')}
+    ></span>
+  </div>
+
+  <div class="contact-form__field">
+    <label for={fieldId('message')}>{t('contact.message')}</label>
+    <textarea
+      id={fieldId('message')}
+      name="message"
+      rows="5"
+      required
+      maxlength="4000"
+      aria-describedby={fieldId('message-error')}
+    ></textarea>
+    <span
+      class="contact-form__error"
+      id={fieldId('message-error')}
+      data-contact-error="message"
+      aria-live="polite"
+      data-msg-required={t('contact.required')}
+      data-msg-too_long={t('contact.too_long')}
+    ></span>
+  </div>
+
+  <p class="contact-form__privacy">{t('contact.privacy')}</p>
+
+  <input type="hidden" name="page" value={page} />
+  {/* 0.6-T7 (D226): a fixed value, so the page is the same at every build; the script writes the real time. */}
+  <input type="hidden" name="started_at" value={STARTED_AT_SENZA_JS} data-contact-started-at />
+
+  <div class="contact-form__honeypot" aria-hidden="true">
+    <label for={fieldId('website')}>Sito web</label>
+    <input id={fieldId('website')} name="website" type="text" tabindex="-1" autocomplete="off" />
+  </div>
+
+  <button
+    type="submit"
+    class="contact-form__submit"
+    data-contact-submit
+    data-label-send={t('contact.send')}
+    data-label-sending={t('contact.sending')}
+  >{t('contact.send')}</button>
+</form>
+  <p
+    class="contact-form__success"
+    data-contact-success
+    tabindex="-1"
+    role="status"
+    data-msg-inviato={t('contact.success')}
+    data-msg-coda={t('posta.coda.messaggio')}
+    data-msg-coda-limite={t('posta.coda.messaggio_limite')}
+    hidden
+  >{t('contact.success')}</p>
+</div>
+
+<style>
+  .contact-form__wrapper {
+    max-width: 32rem;
+  }
+
+  .contact-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  /* Sent or kept: the form makes way for the line below it. `display: flex` would win over `hidden`. */
+  .contact-form[hidden],
+  .contact-form__field[hidden] {
+    display: none;
+  }
+
+  .contact-form__status:empty {
+    display: none;
+  }
+
+  .contact-form__status {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border-radius: 0.25rem;
+    font-weight: 600;
+  }
+
+  .contact-form__status[data-tone='error'] {
+    background: color-mix(in srgb, var(--color-accent) 20%, var(--color-paper));
+    color: var(--color-ink);
+  }
+
+  .contact-form__status[data-tone='success'] {
+    background: color-mix(in srgb, var(--color-leaf) 20%, var(--color-paper));
+    color: var(--color-ink);
+  }
+
+  .contact-form__intro,
+  .contact-form__mittente {
+    margin: 0;
+  }
+
+  .contact-form__mittente {
+    overflow-wrap: anywhere;
+  }
+
+  .contact-form__field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .contact-form__field label {
+    font-weight: 600;
+  }
+
+  .contact-form__field input,
+  .contact-form__field textarea {
+    width: 100%;
+    font: inherit;
+    font-size: 1rem;
+    padding: var(--space-2);
+    min-height: 44px;
+    border: 1px solid var(--color-border);
+    border-radius: 0.25rem;
+    background: var(--color-paper);
+    color: var(--color-text);
+  }
+
+  .contact-form__field textarea {
+    min-height: 8rem;
+    resize: vertical;
+  }
+
+  .contact-form__error {
+    color: var(--color-accent);
+    font-size: 0.875rem;
+    min-height: 1.25em;
+  }
+
+  .contact-form__error:empty {
+    display: none;
+  }
+
+  .contact-form__privacy {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+  }
+
+  /* Honeypot: invisible to sighted and screen-reader users alike, but still
+     present for a bot that fills in every field blindly. */
+  .contact-form__honeypot {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .contact-form__submit {
+    align-self: flex-start;
+    min-height: 44px;
+    padding: var(--space-2) var(--space-4);
+    font: inherit;
+    font-weight: 600;
+    background: var(--color-accent);
+    color: var(--color-paper);
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  .contact-form__submit:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+
+  .contact-form__success {
+    font-weight: 600;
+  }
+</style>
