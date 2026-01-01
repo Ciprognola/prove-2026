@@ -1,0 +1,9 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { t } from '../lib/strings';
+---
+<BaseLayout title={t('404.title')}>
+  <h1>{t('404.title')}</h1>
+  <p>{t('404.body')}</p>
+  <a href="/ingresso">{t('404.back')}</a>
+</BaseLayout>
