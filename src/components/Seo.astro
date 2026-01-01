@@ -1,0 +1,32 @@
+---
+// What search engines and link previews read (0.9-T6). The texts are the `seo.*`
+// keys of docs/copy-it.md; a page without its own gets the site's description.
+import { getImage } from 'astro:assets';
+import casa from '../../assets/approved/A-0.1-01-esterno.png';
+import { SITE_NAME } from '../lib/site-config';
+import { idPagina, indirizzoPagina } from '../lib/seo';
+import { hasKey, t } from '../lib/strings';
+
+interface Props {
+  title: string;
+}
+const { title } = Astro.props;
+const chiave = `seo.${idPagina(Astro.url.pathname).replaceAll('-', '_')}`;
+const descrizione = t(hasKey(chiave) ? chiave : 'site.description');
+const url = indirizzoPagina(Astro.url.pathname);
+const immagine = await getImage({ src: casa, width: 1200, height: 630, fit: 'cover', format: 'jpg' });
+---
+
+<meta name="description" content={descrizione} />
+<link rel="canonical" href={url} />
+<meta property="og:type" content="website" />
+<meta property="og:locale" content="it_IT" />
+<meta property="og:site_name" content={SITE_NAME} />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={descrizione} />
+<meta property="og:url" content={url} />
+<meta property="og:image" content={new URL(immagine.src, url).href} />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content={t('home.alt')} />
+<meta name="twitter:card" content="summary_large_image" />

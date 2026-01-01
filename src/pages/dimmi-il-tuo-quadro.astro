@@ -1,0 +1,1351 @@
+---
+import { getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ArrivoStanza from '../components/ArrivoStanza.astro';
+import StudioFondo from '../components/StudioFondo.astro';
+import StudioDiario from '../components/StudioDiario.astro';
+import { hasKey, t, tPrefisso } from '../lib/strings';
+import studioScena from '../data/studio-scena.json';
+import configuratore from '../data/dimmi-configuratore.json';
+import domande from '../data/dimmi-domande.json';
+import tecnicheAltre from '../data/tecniche-altre.json';
+import { validateDomande } from '../lib/percorso.mjs';
+import { ID_RISERVATI, validateTecnicheAltre } from '../lib/tecniche-altre.mjs';
+import { canvasRect, ledgeFrontRect, validateStudioScena } from '../lib/studio.mjs';
+import { validateConfiguratore } from '../lib/editor-dimmi.mjs';
+import { telaOffertaVicina } from '../lib/offerta-dimmi.mjs';
+
+// 0.5-T2, T3: the studio (A-0.5-01). The visitor's photo is painted on the easel's
+// canvas in nine stages, in the browser (D115); the canvas sits on the ledge at
+// its real scale and an indicative price follows it (D116). The ten questions of
+// the journey (src/data/dimmi-domande.json) are asked in a card on the wall.
+//
+// The scene config is the only source of the background's geometry (ADR-010)
+// and the questions file the only source of the journey: an invalid config
+// fails the build.
+const configErrors = validateStudioScena(studioScena, configuratore.tele);
+if (configErrors.length > 0) {
+  throw new Error(`src/data/studio-scena.json is invalid: ${configErrors.join('; ')}`);
+}
+
+// Marina changes this file from the artist area (0.7-T5): the same rules as her editor.
+const configuratoreErrors = validateConfiguratore(configuratore);
+if (configuratoreErrors.length > 0) {
+  throw new Error(`src/data/dimmi-configuratore.json is invalid: ${configuratoreErrors.join('; ')}`);
+}
+
+const domandeErrors = validateDomande(domande, { tele: configuratore.tele, tecniche: configuratore.tecniche, haChiave: hasKey });
+if (domandeErrors.length > 0) {
+  throw new Error(`src/data/dimmi-domande.json is invalid: ${domandeErrors.join('; ')}`);
+}
+// The other painting methods of Q4 (D136): the same rule, an invalid list fails the build.
+const tecnicheAltreErrors = validateTecnicheAltre(tecnicheAltre, { riservati: [...ID_RISERVATI, ...configuratore.tecniche.map((x) => x.id)] });
+if (tecnicheAltreErrors.length > 0) {
+  throw new Error(`src/data/tecniche-altre.json is invalid: ${tecnicheAltreErrors.join('; ')}`);
+}
+// Every string the journey shows, for the script (the copy is parsed at build time only).
+// The send form on the end card (0.5-T4) reuses the contact form's field errors.
+const testi = {
+  ...tPrefisso('dimmi.'),
+  ...tPrefisso('account.indirizzo.campo.'),
+  ...tPrefisso('account.indirizzo.sbagliato.'),
+  ...tPrefisso('controlla.'),
+  ...Object.fromEntries(['contact.required', 'contact.email_invalid', 'contact.too_long', 'carrello.mittente', 'carrello.numero', 'carrello.entra', 'nav.accedi'].map((key) => [key, t(key)])),
+};
+
+const approved = import.meta.glob<{ default: ImageMetadata }>('../../assets/approved/*.png', { eager: true });
+type Orientation = 'orizzontale' | 'verticale';
+function background(orientation: Orientation): ImageMetadata {
+  const { file, width, height } = studioScena.orientations[orientation].image;
+  const image = approved[`../../assets/approved/${file}`]?.default;
+  if (!image) throw new Error(`studio-scena.json: ${orientation} background "${file}" is missing from assets/approved/`);
+  if (image.width !== width || image.height !== height) {
+    throw new Error(`studio-scena.json: ${orientation} image is ${image.width}×${image.height}, config says ${width}×${height}`);
+  }
+  return image;
+}
+async function srcset(image: ImageMetadata, widths: number[], format: 'avif' | 'webp') {
+  const result = await getImage({ src: image, widths, format });
+  return { src: result.src, srcset: result.srcSet.attribute };
+}
+const LANDSCAPE_WIDTHS = [768, 1024, 1440, 1920, 2560, 3840];
+const PORTRAIT_WIDTHS = [480, 768, 1024, 1440, 2048];
+const landscape = background('orizzontale');
+const portrait = background('verticale');
+const fondo = {
+  landscapeAvif: await srcset(landscape, LANDSCAPE_WIDTHS, 'avif'),
+  landscapeWebp: await srcset(landscape, LANDSCAPE_WIDTHS, 'webp'),
+  portraitAvif: await srcset(portrait, PORTRAIT_WIDTHS, 'avif'),
+  portraitWebp: await srcset(portrait, PORTRAIT_WIDTHS, 'webp'),
+  landscape: { width: landscape.width, height: landscape.height },
+  portrait: { width: portrait.width, height: portrait.height },
+};
+
+// What the page shows before (and without) the script: a Media canvas in the
+// orientation of the screen. The script then takes over the same variables.
+const DEFAULT_TELA = { orizzontale: 'orizzontale', verticale: 'verticale' } as const;
+const pct = (v: number) => (v * 100).toFixed(4);
+const vars: string[] = [];
+const suffix = { orizzontale: 'o', verticale: 'v' } as const;
+for (const name of ['orizzontale', 'verticale'] as const) {
+  const o = studioScena.orientations[name];
+  const tela = telaOffertaVicina(configuratore, DEFAULT_TELA[name]);
+  const r = canvasRect(studioScena, name, tela);
+  const lip = ledgeFrontRect(studioScena, name);
+  const s = suffix[name];
+  vars.push(
+    `--ar-${s}:${o.image.width / o.image.height}`,
+    `--tl-${s}:${pct(r.left)}`,
+    `--tt-${s}:${pct(r.top)}`,
+    `--tw-${s}:${pct(r.width)}`,
+    `--th-${s}:${pct(r.height)}`,
+    `--ll-${s}:${pct(lip.left)}`,
+    `--lt-${s}:${pct(lip.top)}`,
+    `--lw-${s}:${pct(lip.width)}`,
+    `--lh-${s}:${pct(lip.height)}`,
+    `--mast-${s}:${pct(o.mastX)}`,
+    `--ledge-${s}:${pct(o.ledge.top)}`,
+    `--lipend-${s}:${pct(o.ledgeFront.bottom)}`,
+  );
+}
+const sh = studioScena.canvasShadow;
+vars.push(`--sdx:${sh.dx}`, `--sdy:${sh.dy}`, `--sblur:${sh.blur}`, `--sop:${sh.opacity}`, `--canvas-ms:${studioScena.canvasMs}ms`);
+const sceneVars = vars.join(';');
+
+---
+<BaseLayout title={t('dimmi.titolo')} fullBleed>
+  <ArrivoStanza slot="head" immagine=".studio__fondo img" attende />
+  <section
+    class="studio"
+    data-studio
+    tabindex="-1"
+    style={sceneVars}
+    data-testo-prezzo={t('dimmi.prezzo.indicativo')}
+    data-testo-da={t('dimmi.prezzo.da')}
+  >
+    <div class="studio__scena" data-scena>
+    <div class="studio__piano" data-piano>
+      <StudioFondo fondo={fondo} class="studio__fondo" />
+      <StudioDiario />
+
+      <div class="studio__tela" data-tela role="img" aria-label={t('dimmi.tela.alt')}>
+        <canvas class="studio__dipinto" data-dipinto width="800" height="600" aria-hidden="true"></canvas>
+      </div>
+
+      {/* Q2, while the visitor frames the photo (0.5-T3e, D144): the photo itself on the canvas's box, outside the role="img" canvas so it can take the focus. Hidden otherwise. */}
+      <canvas class="studio__inquadra" data-inquadra role="group" tabindex="0" aria-label={t('dimmi.q2.inquadra.area')} hidden></canvas>
+
+      {/* The ledge's front lip, drawn over the canvas from the same background (0.5-T2): the canvas sits in it. */}
+      <div class="studio__labbro" aria-hidden="true">
+        <StudioFondo fondo={fondo} />
+      </div>
+
+      {/* Under the ledge. The notice lies over the canvas's lower edge at first (Q2), then it is a chip under the ledge (D123); the price hangs beneath it. On phones (D131) the script moves all three into the card. */}
+      <div class="studio__sotto">
+        <div class="studio__avviso" data-avviso hidden>
+          <p class="studio__avviso-testo" id="avviso-testo" data-avviso-testo role="note">{t('dimmi.anteprima.avviso')}</p>
+          <button type="button" class="studio__avviso-chip" data-avviso-chip aria-expanded="false" aria-controls="avviso-testo" hidden>{t('dimmi.anteprima.breve')}</button>
+        </div>
+        <p class="studio__prezzo" data-prezzo role="status" hidden></p>
+      </div>
+    </div>
+
+    <div class="studio__foto" data-foto hidden>
+      <div class="studio__stampa" data-stampa>
+        <img data-foto-img alt={t('dimmi.foto.alt')} draggable="false" />
+      </div>
+    </div>
+    <div class="studio__molletta" data-molletta hidden aria-hidden="true">
+      <svg viewBox="0 0 24 64" focusable="false">
+        <g class="studio__molletta-legno">
+          <path d="M5 2h6l1 22 1 38h-5l-3-38z" />
+          <path d="M19 2h-6l-1 22-1 38h5l3-38z" />
+        </g>
+        <rect class="studio__molletta-molla" x="3" y="26" width="18" height="6" rx="3" />
+        <circle class="studio__molletta-molla" cx="12" cy="29" r="3.2" />
+      </svg>
+    </div>
+
+    <h1 class="studio__titolo">{t('dimmi.titolo')}</h1>
+
+    <p class="studio__nojs" data-nojs>
+      {t('dimmi.nojs')} <a href="/contatti">{t('footer.contattami')}</a>
+    </p>
+    </div>
+
+    {/* The choice box and the question card (0.5-T3): the percorso script fills them. On desktop a card on the right wall; on phones the page's next section, below the scene (D131). */}
+    <aside class="studio__card" data-card hidden>
+      <div class="card__testa">
+        <p class="card__progresso" data-progresso aria-live="polite" hidden></p>
+        {/* On phones the price and the notice chip move here, and the full notice into card__nota. */}
+        <div class="card__slot" data-slot></div>
+      </div>
+      <div class="card__nota" data-nota hidden></div>
+      <div class="card__corpo" data-corpo></div>
+      <div class="card__piede" data-piede></div>
+    </aside>
+  </section>
+</BaseLayout>
+
+<script type="application/json" id="dimmi-testi" set:html={JSON.stringify(testi)} />
+
+<script>
+  import { initStudio } from '../lib/studio-client.mjs';
+  import { initPercorso } from '../lib/percorso-client.mjs';
+  import { avvioDelloStudio, leggiQuadro } from '../lib/quadro-salvato.mjs';
+  import studioScena from '../data/studio-scena.json';
+  import configuratore from '../data/dimmi-configuratore.json';
+  import domande from '../data/dimmi-domande.json';
+  import tecnicheAltre from '../data/tecniche-altre.json';
+  import gsap from 'gsap';
+  import { defaultNavigate, runFadeTransition } from '../lib/scene-transition.mjs';
+
+  const root = document.querySelector('[data-studio]');
+  if (root instanceof HTMLElement) {
+    const studio = initStudio(root, { scena: studioScena, config: configuratore });
+    const testi = JSON.parse(document.getElementById('dimmi-testi')?.textContent ?? '{}');
+    // "Esci" and a sent request lead to the hall with the site's fade (0.5-T5).
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const vaiAllIngresso = () => runFadeTransition({ gsap, root, durationSeconds: reduced ? 0.15 : 0.4, destination: '/ingresso', navigate: defaultNavigate });
+    // The hall's last frame stays on screen until the painting is on the easel here too (ArrivoStanza.astro).
+    const quadroPronto = () => (window as unknown as { __stanzaPronta?: () => void }).__stanzaPronta?.();
+    // The painting saved in this browser (D159) is resumed at once, whatever the way in (D480).
+    const record = await leggiQuadro();
+    const avvio = avvioDelloStudio(record, location.search);
+    const percorso = initPercorso(root, { domande, testi, config: configuratore, studio, tecnicheAltre: tecnicheAltre.tecniche, vaiAllIngresso, record, avvio, quadroPronto });
+    // getRisposte(): the answers so far (the request of 0.5-T4 reads them inside percorso-client.mjs).
+    (window as unknown as { __studio?: unknown }).__studio = Object.assign(studio, { getRisposte: percorso.getRisposte, passo: percorso.passo });
+  }
+</script>
+
+<style>
+  .studio {
+    /* On desktop the section is the scene and the card lies over it; on phones
+       it is a column: the scene, then the card (media query below). */
+    container-type: size;
+    position: relative;
+    flex: 1;
+    min-height: 520px;
+    overflow: hidden;
+    background: #3a2420;
+    color: var(--color-ink);
+    --ar: var(--ar-o);
+    --tl: var(--tl-o);
+    --tt: var(--tt-o);
+    --tw: var(--tw-o);
+    --th: var(--th-o);
+    --ll: var(--ll-o);
+    --lt: var(--lt-o);
+    --lw: var(--lw-o);
+    --lh: var(--lh-o);
+    --mast: var(--mast-o);
+    --ledge: var(--ledge-o);
+    --lipend: var(--lipend-o);
+  }
+  @media (orientation: portrait) {
+    .studio {
+      --ar: var(--ar-v);
+      --tl: var(--tl-v);
+      --tt: var(--tt-v);
+      --tw: var(--tw-v);
+      --th: var(--th-v);
+      --ll: var(--ll-v);
+      --lt: var(--lt-v);
+      --lw: var(--lw-v);
+      --lh: var(--lh-v);
+      --mast: var(--mast-v);
+      --ledge: var(--ledge-v);
+      --lipend: var(--lipend-v);
+    }
+  }
+  .studio:focus {
+    outline: none;
+  }
+
+  /* The scene is the container the sizes below are measured in. */
+  .studio__scena {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    container-type: size;
+  }
+
+  /* The room, covering the scene like object-fit: cover with the focus at the
+     centre; everything on the easel is placed in % of this box, so it scales
+     with the picture and needs no script to stand in the right place. */
+  .studio__piano {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100cqw, calc(100cqh * var(--ar)));
+    height: max(100cqh, calc(100cqw / var(--ar)));
+    /* The end zoom (0.5-T5): the script sets --zk (scale) and --zx/--zy (move, px); the scale is about
+       the canvas's centre, so the painting grows where it stands before it is moved to the middle of the free area. */
+    --pbase: translate(-50%, -50%);
+    transform: var(--pbase) translate(var(--zx, 0px), var(--zy, 0px)) scale(var(--zk, 1));
+    transform-origin: calc((var(--tl) + var(--tw) / 2) * 1%) calc((var(--tt) + var(--th) / 2) * 1%);
+    transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+    container-type: size;
+  }
+  .studio__piano :global(picture),
+  .studio__piano :global(img) {
+    display: block;
+  }
+  .studio__piano :global(.studio__fondo),
+  .studio__piano :global(.studio__fondo img) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+
+  /* The canvas: primed off-white, a thin stretcher edge at its right, a shadow
+     down and to the right (the light comes from the left). The shadow is cut
+     at the canvas's bottom edge: below it is the ledge. */
+  .studio__tela {
+    position: absolute;
+    left: calc(var(--tl) * 1%);
+    top: calc(var(--tt) * 1%);
+    width: calc(var(--tw) * 1%);
+    height: calc(var(--th) * 1%);
+    background-color: #f1ebe0;
+    background-image:
+      repeating-linear-gradient(0deg, rgb(120 100 80 / 0.035) 0 1px, transparent 1px 2px),
+      repeating-linear-gradient(90deg, rgb(120 100 80 / 0.035) 0 1px, transparent 1px 2px);
+    box-shadow:
+      calc(var(--sdx) * 100cqh) calc(var(--sdy) * 100cqh) calc(var(--sblur) * 100cqh) rgb(50 30 20 / var(--sop)),
+      inset 0 0 0 1px rgb(90 70 50 / 0.25);
+    clip-path: inset(-60% -60% 0 -60%);
+    transition:
+      left var(--canvas-ms) ease,
+      top var(--canvas-ms) ease,
+      width var(--canvas-ms) ease,
+      height var(--canvas-ms) ease;
+    z-index: 2;
+  }
+  .studio__tela::after {
+    content: '';
+    position: absolute;
+    left: 100%;
+    top: 0.3cqh;
+    width: 0.55cqh;
+    height: 100%;
+    background: linear-gradient(90deg, #d9cdb8, #b9a98c);
+    pointer-events: none;
+  }
+  .studio__tela[data-tondo] {
+    border-radius: 50%;
+    clip-path: none;
+  }
+  .studio__tela[data-tondo]::after {
+    display: none;
+  }
+  /* The photo being framed lies on the canvas's box (a tondo's is the square around the circle, the corners dimmed by the script). Only shown while framing, so its touch-action and its wheel never reach the rest of the page (D131). */
+  .studio__inquadra {
+    position: absolute;
+    left: calc(var(--tl) * 1%);
+    top: calc(var(--tt) * 1%);
+    width: calc(var(--tw) * 1%);
+    height: calc(var(--th) * 1%);
+    display: block;
+    z-index: 2;
+    touch-action: none;
+    cursor: grab;
+    background: #f1ebe0;
+    transition:
+      left var(--canvas-ms) ease,
+      top var(--canvas-ms) ease,
+      width var(--canvas-ms) ease,
+      height var(--canvas-ms) ease;
+  }
+  .studio__inquadra.studio__inquadra--prende {
+    cursor: grabbing;
+  }
+  .studio__inquadra:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: -3px;
+  }
+  .studio__dipinto {
+    display: block;
+    width: 100%;
+    height: 100%;
+    /* A painting made for another shape covers the box until it is repainted. */
+    object-fit: cover;
+    border-radius: inherit;
+    /* The grey or sepia tone of another painting method (D136) is a filter set by the script. */
+    transition: filter 0.4s ease;
+  }
+
+  /* A resumed painting's saved picture, over the canvas until its stages are painted again (0.9.4-T1). */
+  .studio__tela :global([data-anteprima]) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+  }
+
+  /* The ledge's front lip, redrawn over the canvas from the same background. */
+  .studio__labbro {
+    position: absolute;
+    left: calc(var(--ll) * 1%);
+    top: calc(var(--lt) * 1%);
+    width: calc(var(--lw) * 1%);
+    height: calc(var(--lh) * 1%);
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 3;
+  }
+  .studio__labbro :global(picture) {
+    display: contents;
+  }
+  .studio__labbro :global(img) {
+    position: absolute;
+    width: calc(10000% / var(--lw));
+    height: calc(10000% / var(--lh));
+    left: calc(var(--ll) / var(--lw) * -100%);
+    top: calc(var(--lt) / var(--lh) * -100%);
+    max-width: none;
+  }
+
+  /* The notice over the lower edge of the canvas, and the price tag under it. */
+  .studio__sotto {
+    position: absolute;
+    left: calc(var(--mast) * 1%);
+    top: calc(var(--lipend) * 1% + 0.15rem);
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    pointer-events: none;
+    z-index: 5;
+    /* The room's end zoom does not enlarge the notice and the price: they keep their size and stay at the ledge. */
+    transform: translateX(-50%) scale(calc(1 / var(--zk, 1)));
+    transform-origin: top center;
+    transition:
+      top var(--canvas-ms) ease,
+      transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  /* With a photo in, the notice covers at most the lowest third of the canvas, whatever its size. */
+  .studio--con-foto .studio__sotto {
+    top: calc(var(--ledge) * 1% - var(--th) * 0.3%);
+  }
+  /* At the end the canvas is left whole: the notice hangs under the ledge. */
+  .studio--fine .studio__sotto {
+    top: calc(var(--lipend) * 1% + 0.15rem);
+  }
+  .studio__avviso {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: auto;
+  }
+  .studio__avviso-testo {
+    width: min(26em, 92vw);
+    margin: 0;
+    padding: 0.4em 0.8em;
+    border-radius: 0.4em;
+    background: color-mix(in srgb, var(--color-paper) 92%, transparent);
+    color: var(--color-ink);
+    font-size: 0.78rem;
+    line-height: 1.35;
+    text-align: center;
+  }
+  /* From Q3 on the notice is a small chip under the ledge, so it never covers the canvas; a tap opens the full text above it. */
+  .studio--avviso-chip .studio__sotto {
+    top: calc(var(--lipend) * 1% + 0.15rem);
+  }
+  .studio--avviso-chip .studio__avviso-testo {
+    position: absolute;
+    bottom: calc(100% + 0.3rem);
+    z-index: 1;
+    box-shadow: 0 2px 8px rgb(40 25 15 / 0.35);
+    cursor: pointer;
+  }
+  .studio__avviso-chip {
+    min-height: 24px;
+    padding: 0.1em 0.7em;
+    border: 1px solid color-mix(in srgb, var(--color-wood) 55%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-paper) 90%, transparent);
+    color: var(--color-ink);
+    font: inherit;
+    font-size: 0.72rem;
+    line-height: 1.3;
+    cursor: pointer;
+  }
+  .studio__avviso-chip:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .studio__prezzo {
+    margin: 0;
+    padding: 0.3em 0.75em;
+    border-radius: 0.4em;
+    background: var(--cartellino-prezzo);
+    color: var(--cartellino-testo);
+    font-family: var(--font-serif);
+    font-weight: 700;
+    font-size: clamp(0.8125rem, 1.7cqw, 1.2rem);
+    line-height: 1.2;
+    white-space: nowrap;
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.28);
+  }
+  .studio__avviso[hidden],
+  .studio__avviso-testo[hidden],
+  .studio__avviso-chip[hidden],
+  .studio__prezzo[hidden],
+  .studio__foto[hidden],
+  .studio__inquadra[hidden],
+  .studio__molletta[hidden],
+  .studio__card[hidden] {
+    display: none;
+  }
+
+  /* The visitor's photo, pegged at the canvas's corner like a painter's reference. */
+  .studio__foto {
+    position: absolute;
+    z-index: 4;
+    pointer-events: none;
+    transition:
+      left var(--canvas-ms) ease,
+      top var(--canvas-ms) ease,
+      width var(--canvas-ms) ease,
+      height var(--canvas-ms) ease,
+      opacity 0.3s ease;
+  }
+  /* The pegged photo is not part of the finished picture: it steps aside while the room is zoomed. */
+  .studio--fine .studio__foto,
+  .studio--fine .studio__molletta {
+    opacity: 0;
+  }
+  .studio__stampa {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    padding: max(2px, 3%);
+    background: #fffdf8;
+    box-shadow: 0.3cqw 0.45cqw 0.9cqw rgb(50 30 20 / 0.32);
+    transform: translate(-50%, -50%) rotate(var(--tilt, 4deg));
+  }
+  .studio__stampa img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .studio__molletta {
+    position: absolute;
+    z-index: 5;
+    pointer-events: none;
+    transform: translate(-50%, 0) rotate(-8deg);
+    filter: drop-shadow(1px 2px 1.5px rgb(40 25 15 / 0.45));
+  }
+  .studio__molletta svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  .studio__molletta-legno {
+    fill: #c99a62;
+    stroke: #8a6034;
+    stroke-width: 1.2;
+    stroke-linejoin: round;
+  }
+  .studio__molletta-molla {
+    fill: #b9bcc2;
+    stroke: #6d7077;
+    stroke-width: 1;
+  }
+
+  .studio__titolo {
+    position: absolute;
+    top: 0.6rem;
+    left: 4cqw;
+    margin: 0;
+    z-index: 6;
+    font-size: clamp(1rem, 2.4cqw, 1.5rem);
+    color: #fff7ec;
+    text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
+  }
+
+  /* Without the script: the studio, an empty canvas and one sentence. */
+  .studio__nojs {
+    position: absolute;
+    left: 50%;
+    bottom: 5cqh;
+    transform: translateX(-50%);
+    width: min(30rem, 92cqw);
+    margin: 0;
+    padding: 0.8rem 1rem;
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, var(--color-paper) 92%, transparent);
+    text-align: center;
+    z-index: 6;
+  }
+  .studio--js .studio__nojs {
+    display: none;
+  }
+
+  /* The choice box and the question card: a card on the right wall; on phones the next section of the page, below the scene (D131). */
+  .studio__card {
+    position: absolute;
+    z-index: 7;
+    right: 2cqw;
+    top: 9cqh;
+    display: flex;
+    flex-direction: column;
+    width: min(23rem, 32cqw);
+    max-height: 86cqh;
+    padding: 0.9rem 1rem 0.8rem;
+    border-radius: 0.7rem;
+    background: color-mix(in srgb, var(--color-paper) 95%, transparent);
+    box-shadow: 0 4px 18px rgb(40 25 15 / 0.35);
+    font-size: 0.9375rem;
+  }
+  .studio--trascina .studio__card {
+    outline: 3px dashed var(--color-wood);
+  }
+
+  .card__testa {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.2rem 0.6rem;
+    margin-bottom: 0.3rem;
+  }
+  .card__slot {
+    display: none;
+  }
+
+  /* The notice's full text in the card (phones): a small line under the top row. */
+  .card__nota {
+    margin: 0 0 0.4rem;
+  }
+
+  /* Phones (D131): the studio is a scrolling page. The scene comes first, as
+     tall as the first screen allows between the site header and the card's top
+     row, with the whole easel in it; the card follows in the page's flow.
+     --img: the background's height at the page's width. The scene shows it
+     from its bottom anchor (--floor, just under the easel's feet) upwards:
+     between 85 % and 90.5 % of it (the ceiling beam is cropped first; the page
+     title sits in what is left of it). --chrome: the site header above the
+     scene; --peek: what the first screen keeps for the card (its top row and
+     the Indietro/Avanti bar). */
+  @media (max-width: 760px), (orientation: portrait), (max-height: 500px) {
+    .studio {
+      --chrome: 4.7rem;
+      --peek: 7.6rem;
+      --floor: 0.935;
+      --img: calc(100cqw / var(--ar));
+      --scena-h: clamp(calc(var(--img) * 0.85), calc(100svh - var(--chrome) - var(--peek)), calc(var(--img) * 0.905));
+      container-type: inline-size;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      overflow: visible;
+      background: var(--color-paper);
+    }
+    .studio__scena {
+      position: relative;
+      inset: auto;
+      flex: 0 0 auto;
+      height: var(--scena-h);
+      background: #3a2420;
+    }
+    .studio__piano {
+      left: 0;
+      top: calc(var(--scena-h) - var(--floor) * var(--img));
+      width: 100cqw;
+      height: var(--img);
+      --pbase: translate(0, 0);
+    }
+    .studio__card {
+      position: relative;
+      z-index: 1;
+      right: auto;
+      top: auto;
+      flex: 1 0 auto;
+      width: auto;
+      max-height: none;
+      border-radius: 0;
+      padding: 0.5rem 0.8rem 0;
+      background: var(--color-paper);
+      box-shadow: 0 -3px 10px rgb(40 25 15 / 0.25);
+    }
+    .card__testa {
+      margin-bottom: 0.15rem;
+    }
+    .card__slot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.2rem 0.4rem;
+      margin-left: auto;
+    }
+    .card__slot .studio__prezzo {
+      padding: 0.2em 0.6em;
+      font-size: 0.8125rem;
+      box-shadow: none;
+    }
+    .card__slot .studio__avviso-chip {
+      pointer-events: auto;
+    }
+    .card__nota .studio__avviso-testo {
+      position: static;
+      width: auto;
+      margin: 0;
+      padding: 0.35em 0.6em;
+      background: color-mix(in srgb, var(--color-wood) 10%, var(--color-paper));
+      font-size: 0.8125rem;
+      text-align: left;
+      box-shadow: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .studio__tela,
+    .studio__inquadra,
+    .studio__foto,
+    .studio__sotto,
+    .studio__piano,
+    .studio__dipinto {
+      transition: none;
+    }
+  }
+</style>
+
+<style is:global>
+  /* The content of the card is drawn by percorso-client.mjs, so its styles are global (prefix card__). */
+  .studio__card .card__progresso {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+  }
+  .studio__card .card__corpo {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0.1rem 0.15rem 0.3rem;
+    overscroll-behavior: contain;
+  }
+  .studio__card .card__titolo {
+    margin: 0 0 0.6rem;
+    font-size: 1.05rem;
+    line-height: 1.3;
+  }
+  .studio__card .card__titolo:focus {
+    outline: none;
+  }
+  .studio__card .card__titolo:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .studio__card--scelta .card__titolo {
+    font-weight: 400;
+    font-size: 1rem;
+  }
+  .studio__card .card__piede {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid color-mix(in srgb, var(--color-wood) 25%, transparent);
+  }
+  .studio__card--scelta .card__piede {
+    border-top: 0;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .studio__card .card__gruppo {
+    margin: 0 0 0.6rem;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+  .studio__card .card__gruppo legend {
+    padding: 0;
+    margin-bottom: 0.2rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+  }
+  .studio__card .card__scelte {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .studio__card .card__scelta {
+    position: relative;
+    display: inline-flex;
+  }
+  .studio__card .card__scelta input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .studio__card .card__scelta-testo,
+  .studio__card .card__carica,
+  .studio__card .card__bottone {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0.3rem 0.8rem;
+    border: 2px solid var(--color-wood);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--color-wood);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .studio__card .card__scelta input:checked + .card__scelta-testo {
+    background: var(--color-wood);
+    color: var(--color-paper);
+  }
+  .studio__card .card__scelta input:focus-visible + .card__scelta-testo,
+  .studio__card .card__carica:focus-within,
+  .studio__card .card__bottone:focus-visible,
+  .studio__card .card__link:focus-visible,
+  .studio__card .card__campo:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  /* The card's buttons have the look of the controls on the painted rooms (0.9.2-T2); the answers keep theirs. */
+  .studio__card .card__bottone {
+    min-height: 44px;
+    border: 1px solid transparent;
+    background: color-mix(in srgb, var(--color-ink) 78%, transparent);
+    color: var(--color-paper);
+  }
+  .studio__card .card__bottone--primario {
+    background: var(--color-ink);
+  }
+  @media (hover: hover) {
+    .studio__card .card__bottone:hover:not(:disabled) {
+      background: var(--color-ink);
+    }
+  }
+  .studio__card .card__bottone:active:not(:disabled) {
+    background: var(--hud-premuto);
+  }
+  .studio__card .card__bottone:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .studio__card--scelta .card__bottone {
+    width: 100%;
+  }
+
+  /* Q2 */
+  /* The line under the end card's buttons: its height is kept, so nothing jumps when a description appears (D160). */
+  .studio__card .card__nota--fine {
+    flex: 1 0 100%;
+    margin: 0;
+    min-height: calc(1.4em * 3);
+  }
+  .studio__card .card__errore--fine {
+    flex: 1 0 100%;
+    margin: 0;
+  }
+  /* The end card's descriptions, for a screen reader (aria-describedby). */
+  .studio__card .card__solo-lettori {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .studio__card .card__suggerimento,
+  .studio__card .card__riga,
+  .studio__card .card__nota,
+  .studio__card .card__facoltativo {
+    margin: 0 0 0.6rem;
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+  .studio__card .card__carica {
+    position: relative;
+    width: 100%;
+    min-height: 56px;
+    border-style: dashed;
+    text-align: center;
+    line-height: 1.25;
+  }
+  /* Q2: framing the photo (0.5-T3e). The hint, the zoom slider, two buttons; the card stays short on phones. */
+  .studio__card .card__inquadra {
+    margin: 0 0 0.6rem;
+  }
+  .studio__card .card__inquadra--riapri {
+    margin-top: 0.6rem;
+  }
+  .studio__card .card__zoom {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0 0 0.5rem;
+  }
+  .studio__card .card__zoom label {
+    flex: 0 0 auto;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+  }
+  .studio__card .card__zoom input[type='range'] {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 40px;
+    margin: 0;
+    accent-color: var(--color-wood);
+    cursor: pointer;
+  }
+  .studio__card .card__zoom input[type='range']:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  /* Q2: white canvas left by the photo (D170). A warning, not a hint: amber tint, a mark, dark ink on it (about 10:1). */
+  .studio__card .card__bianco--avviso {
+    margin: 0 0 0.6rem;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-start;
+    padding: 0.5rem 0.65rem;
+    border-left: 4px solid var(--color-terracotta);
+    /* On a phone the sticky Indietro / Avanti row must not hide it. */
+    scroll-margin-block: 0.5rem 4.5rem;
+    border-radius: 0.4rem;
+    background: color-mix(in srgb, var(--color-glow) 38%, var(--color-paper));
+    color: var(--color-ink);
+  }
+  .studio__card .card__bianco--avviso::before {
+    content: '!' / '';
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 50%;
+    background: var(--color-ink);
+    color: var(--color-glow);
+    font-weight: 700;
+    font-size: 0.8125rem;
+    line-height: 1;
+  }
+  .studio__card .card__bianco--avviso[hidden] {
+    display: none;
+  }
+  /* Q2: "Preparo la tua foto…" (D161) is read out when it appears and takes no room when it is empty. */
+  .studio__card .card__preparo:empty {
+    display: none;
+  }
+  .studio__card .card__inquadra-bottoni {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .studio__card .card__file {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .studio__card .card__errore {
+    margin: 0.4rem 0 0;
+    font-size: 0.8125rem;
+    color: var(--color-accent);
+  }
+  .studio__card [hidden] {
+    display: none;
+  }
+
+  /* The end card's send form (0.5-T4) */
+  .studio__card .card__modulo {
+    margin: 0;
+  }
+  .studio__card .card__riga-campo {
+    margin-bottom: 0.7rem;
+  }
+  .studio__card .card__indirizzo {
+    min-width: 0;
+    margin: 0 0 0.7rem;
+    padding: 0;
+    border: 0;
+  }
+  .studio__card .card__indirizzo summary {
+    display: list-item;
+    min-height: 44px;
+    padding: 0.5rem 0;
+    cursor: pointer;
+  }
+  .studio__card .card__esito-invio {
+    margin-top: 0.6rem;
+    font-size: 0.9375rem;
+  }
+  /* Honeypot: invisible to sighted and screen-reader users alike. */
+  .studio__card .card__esca {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Follow-up fields, CAP, textarea */
+  .studio__card .card__segue {
+    margin-top: 0.2rem;
+  }
+  .studio__card .card__etichetta {
+    display: block;
+    margin: 0.2rem 0 0.25rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+  }
+  .studio__card .card__campo {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 40px;
+    padding: 0.35rem 0.6rem;
+    border: 2px solid var(--color-wood);
+    border-radius: 0.5rem;
+    background: #fffdf8;
+    color: var(--color-ink);
+    font: inherit;
+    font-size: 1rem;
+  }
+  .studio__card .card__campo--cap {
+    width: 7rem;
+    letter-spacing: 0.15em;
+  }
+  .studio__card .card__campo--area {
+    resize: vertical;
+    min-height: 6rem;
+  }
+  .studio__card .card__contatore {
+    margin: 0.2rem 0 0;
+    font-size: 0.75rem;
+    text-align: right;
+    color: var(--color-text-muted);
+  }
+  .studio__card .card__link {
+    display: inline-block;
+    margin: 0.5rem 0;
+    padding: 0.2rem 0;
+    border: 0;
+    background: none;
+    color: var(--color-wood);
+    font: inherit;
+    font-size: 0.875rem;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  /* D165: the gift message, its hint popup (in the flow, so it never covers the field) and the info button. */
+  .studio__card .card__riga-etichetta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .studio__card .card__info {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--color-wood);
+    font: inherit;
+    font-weight: 700;
+    font-style: italic;
+    cursor: pointer;
+  }
+  .studio__card .card__info:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: -3px;
+    border-radius: 0.5rem;
+  }
+  .studio__card .card__nota-regalo {
+    margin: 0 0 0.4rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.6rem;
+    background: var(--color-wood);
+    color: #fffdf8;
+    font-size: 0.875rem;
+    line-height: 1.35;
+    cursor: pointer;
+    animation: card-nota-regalo-entra 250ms linear;
+  }
+  .studio__card .card__nota-regalo[hidden] {
+    display: none;
+  }
+  .studio__card .card__campo--messaggio {
+    display: block;
+    resize: none;
+    line-height: 1.4;
+  }
+  @keyframes card-nota-regalo-entra {
+    from {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .studio__card .card__nota-regalo {
+      animation: none;
+    }
+  }
+  .studio__card .card__link[aria-pressed="true"] {
+    font-weight: 700;
+  }
+  .studio__card .card__comune {
+    font-weight: 600;
+  }
+
+  /* Options with a one-line description (Q4, Q8): a column of bordered cards */
+  .studio__card .card__scelte--colonna,
+  .studio__card .card__scelte--carte {
+    flex-direction: column;
+  }
+  .studio__card .card__scelte--colonna .card__scelta,
+  .studio__card .card__scelte--carte .card__scelta {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    padding: 0.5rem 0.7rem;
+    border: 2px solid var(--color-wood);
+    border-radius: 0.6rem;
+  }
+  .studio__card .card__scelte--colonna .card__scelta-testo,
+  .studio__card .card__scelte--carte .card__scelta-testo {
+    justify-content: flex-start;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 0.9375rem;
+    font-weight: 700;
+  }
+  .studio__card .card__scelte--colonna .card__scelta input:checked + .card__scelta-corpo .card__scelta-testo,
+  .studio__card .card__scelte--carte .card__scelta input:checked + .card__scelta-corpo .card__scelta-testo {
+    background: none;
+    color: var(--color-ink);
+  }
+  .studio__card .card__scelte--colonna .card__scelta:has(input:checked),
+  .studio__card .card__scelte--carte .card__scelta:has(input:checked) {
+    background: color-mix(in srgb, var(--color-wood) 14%, transparent);
+    box-shadow: inset 0 0 0 1px var(--color-wood);
+  }
+  .studio__card .card__scelte--colonna .card__scelta:has(input:focus-visible),
+  .studio__card .card__scelte--carte .card__scelta:has(input:focus-visible) {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .studio__card .card__scelta-corpo {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    flex: 1;
+    min-width: 0;
+  }
+  .studio__card .card__scelta-descr {
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    color: var(--color-text-muted);
+  }
+  /* The muted text is under 4.5:1 on the selected card's tint. */
+  .studio__card .card__scelta:has(input:checked) .card__scelta-descr {
+    color: var(--color-ink);
+  }
+  .studio__card .card__campione {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 4.5rem;
+    height: 3.5rem;
+    border-radius: 0.3rem;
+    background: #f1ebe0;
+    overflow: hidden;
+  }
+  .studio__card .card__campione canvas,
+  .studio__card .card__campione img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* Q4: another painting method from a list (D136). The list opens in the card's flow, below the field: it never covers the canvas. */
+  .studio__card .card__altra {
+    margin-top: 0.9rem;
+    padding-top: 0.7rem;
+    border-top: 1px solid color-mix(in srgb, var(--color-wood) 25%, transparent);
+  }
+  .studio__card .card__aiuto {
+    margin: 0 0 0.4rem;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    color: var(--color-text-muted);
+  }
+  .studio__card .card__campo--combo {
+    min-height: 44px;
+  }
+  .studio__card .card__suggerimenti {
+    margin: 0.3rem 0 0;
+    padding: 0;
+    list-style: none;
+    border: 2px solid var(--color-wood);
+    border-radius: 0.5rem;
+    background: #fffdf8;
+    overflow: hidden;
+  }
+  .studio__card .card__suggerimento {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0.35rem 0.7rem;
+    border-top: 1px solid color-mix(in srgb, var(--color-wood) 20%, transparent);
+    font-size: 0.9375rem;
+    line-height: 1.3;
+    cursor: pointer;
+    /* On a phone the sticky Indietro / Avanti row must not hide the option being scrolled to. */
+    scroll-margin-block: 0.5rem 4.5rem;
+  }
+  .studio__card .card__suggerimento:first-child {
+    border-top: 0;
+  }
+  .studio__card .card__suggerimento--attivo,
+  .studio__card .card__suggerimento:hover {
+    background: color-mix(in srgb, var(--color-wood) 14%, transparent);
+    box-shadow: inset 4px 0 0 var(--color-wood);
+  }
+  .studio__card .card__suggerimento--nessuno,
+  .studio__card .card__suggerimento--nessuno:hover {
+    background: none;
+    box-shadow: none;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    cursor: default;
+  }
+  .studio__card .card__altra-scelta {
+    margin-top: 0.5rem;
+  }
+  .studio__card .card__chip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem 0.6rem;
+  }
+  .studio__card .card__chip-testo {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0.3rem 0.8rem;
+    border-radius: 999px;
+    background: var(--color-wood);
+    color: var(--color-paper);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .studio__card .card__chip-togli {
+    min-height: 44px;
+    padding: 0 0.4rem;
+    border: 0;
+    background: none;
+    color: var(--color-wood);
+    font: inherit;
+    font-size: 0.875rem;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .studio__card .card__chip-togli:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  /* Q9 */
+  .studio__card .card__prezzi {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.25rem 0.8rem;
+    margin: 0 0 0.45rem;
+    font-size: 0.9375rem;
+  }
+  .studio__card .card__prezzi dt,
+  .studio__card .card__prezzi dd {
+    margin: 0;
+  }
+  .studio__card .card__prezzi dd {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .studio__card .card__prezzi--totale {
+    padding-top: 0.4rem;
+    border-top: 1px solid color-mix(in srgb, var(--color-wood) 35%, transparent);
+    font-weight: 700;
+  }
+  .studio__card .card__nota--provvisori {
+    font-style: italic;
+  }
+
+  @media (max-width: 760px), (orientation: portrait), (max-height: 500px) {
+    .studio__card .card__corpo {
+      overflow: visible;
+    }
+    .studio__card .card__modulo :is(input, select, summary, button) {
+      scroll-margin-block: 0.5rem 5rem;
+    }
+    /* Indietro / Avanti stay at the bottom of the screen for as long as any of the card is on it. */
+    .studio__card .card__piede {
+      position: sticky;
+      bottom: 0;
+      z-index: 8;
+      margin: 0 -0.8rem;
+      padding: 0.4rem 0.8rem 0.5rem;
+      background: var(--color-paper);
+    }
+    .studio__card--scelta .card__piede {
+      position: static;
+    }
+    .studio__card .card__titolo {
+      scroll-margin-block: 0.5rem 4.5rem;
+    }
+    .studio__card .card__titolo {
+      margin-bottom: 0.4rem;
+      font-size: 1rem;
+    }
+    .studio__card .card__progresso {
+      font-size: 0.75rem;
+    }
+    .studio__card .card__campione {
+      width: 3.5rem;
+      height: 2.75rem;
+    }
+  }
+</style>
