@@ -1,0 +1,226 @@
+{
+  "reveal": { "fadeMs": 450, "reducedMotionFadeMs": 0, "fallbackMs": 8000 },
+  "turn": {
+    "durationMs": 2500,
+    "easing": "easeInOutSine",
+    "crossfade": { "startMs": 1667, "durationMs": 833 },
+    "reducedMotionFadeMs": 300,
+    "hall": {
+      "fovDeg": 70,
+      "towardDoorway": 0.7,
+      "dolly": 0.8,
+      "yaw": [0, 0.75],
+      "move": [0, 1],
+      "labels": [0, 0.12]
+    }
+  },
+  "indietro": { "fadeMs": 400 },
+  "saltaA": {
+    "progressiveUnlock": false,
+    "unlockAfterSeen": 3,
+    "minPaintings": 3,
+    "maxWalkSteps": 2,
+    "twoStepWalkMs": 4500,
+    "fadeOutMs": 350,
+    "fadeInMs": 450,
+    "reducedMotionFadeMs": 300,
+    "appearMs": 400
+  },
+  "animali": {
+    "attivi": true,
+    "startDelayMs": 2500,
+    "gapMs": { "min": 5000, "max": 12000 },
+    "durataMs": { "min": 25000, "max": 50000 },
+    "weights": { "farfalle": 3, "gechi": 3, "niente": 1 },
+    "reducedMotion": { "appearDelayMs": 1200, "fadeMs": 300 }
+  },
+  "farfalle": {
+    "count": 3,
+    "speed": { "near": 0.075, "far": 0.045 },
+    "flap": { "hz": 5.5, "irregularity": 0.35, "closed": 0.16, "halfOpen": 0.62, "glideShare": 0.28 },
+    "bobPx": 3,
+    "colours": [
+      { "wing": "#d9a35a", "light": "#f6e7cf", "body": "#5b393e" },
+      { "wing": "#c98468", "light": "#f4dcc8", "body": "#522d22" },
+      { "wing": "#9db3d6", "light": "#eef1f4", "body": "#5b393e" }
+    ],
+    "walkDrift": { "perMetre": 0.12, "followMs": 900, "maxFactor": 1.2 },
+    "keepOut": { "marginPx": 24, "followMs": 450, "areas": ["controlli", "indietro", "centro", "menu"] },
+    "dodge": { "followMs": 250, "pxPerS": { "near": 360, "far": 180 } },
+    "vedi": { "fadeOutMs": 250, "fadeInMs": 400 },
+    "spot": { "share": { "min": 0.35, "max": 0.6 }, "glideMs": 1500 },
+    "enterMs": { "min": 2500, "max": 4500 },
+    "leaveMs": { "min": 2000, "max": 3500 },
+    "staggerMs": 900,
+    "orientations": {
+      "orizzontale": {
+        "area": [0.5, 0.08, 1.12, 0.52],
+        "depthCm": [400, 800],
+        "sizePx": { "near": 46, "far": 22 }
+      },
+      "verticale": {
+        "area": [0.42, 0.42, 0.605, 0.53],
+        "depthCm": [1260, 2390],
+        "sizePx": { "near": 15, "far": 9 },
+        "marginPx": 10,
+        "behindCentroFromCm": 1260
+      }
+    }
+  },
+  "gechi": {
+    "count": { "min": 1, "max": 2 },
+    "countWeights": [3, 1],
+    "lengthCm": 20,
+    "bandCm": [40, 300],
+    "wallMarginCm": 8,
+    "keepOut": { "marginPx": 12, "areas": ["controlli", "indietro", "centro", "pannello", "menu"] },
+    "speedCmS": { "min": 8, "max": 20 },
+    "exitSpeedCmS": 30,
+    "turnDegPerS": 300,
+    "strideCm": 7,
+    "moveCm": { "min": 10, "max": 50 },
+    "pauseMs": { "min": 900, "max": 4500 },
+    "gait": { "legDeg": 26, "swayDeg": 7, "tailDeg": 12, "rampMs": 140 },
+    "headTurn": { "share": 0.55, "maxDeg": 28, "ms": 300 },
+    "spawn": { "nearShare": 0.75, "maxWalkCm": 90 },
+    "colours": [
+      { "body": "#7d7647", "light": "#cfc596", "dark": "#505030" },
+      { "body": "#9c5f42", "light": "#d8a487", "dark": "#522d22" }
+    ]
+  },
+  "pennello": {
+    "primo": 2,
+    "toccoPx": 48,
+    "orientations": {
+      "orizzontale": { "dalMuroCm": 50, "lunghezzaCm": 62, "giraDeg": -14 },
+      "verticale": { "dalMuroCm": 228, "lunghezzaCm": 78, "giraDeg": -14 }
+    }
+  },
+  "stanza": {
+    "passoCm": 660,
+    "travi": { "numero": 5, "larghezzaCm": 24 },
+    "battiscopa": { "altezzaCm": 12, "sporgeCm": 3 },
+    "finestra": { "centroCm": 588, "profonditaCm": 34, "davanzaleCm": 5 },
+    "sole": { "centroCm": 516, "larghezzaCm": 118, "altezzaCm": 92, "aloneCm": 85, "sulPavimentoCm": 125, "inclinaCm": 24 }
+  },
+  "tela": {
+    "profonditaCm": 2,
+    "colore": "#f0e0cb",
+    "luce": { "vicino": 0.8, "lontano": 0.95, "sopra": 1, "sotto": 0.62 }
+  },
+  "centro": {
+    "box": { "orizzontale": [0.31, 0.06, 0.69, 0.94], "verticale": [0.14, 0.06, 0.86, 0.94] },
+    "clearancePx": 20,
+    "scala": { "curve": "sqrt", "minShare": 0.6, "maxShare": 1 },
+    "shadow": { "offsetYPx": 14, "blurPx": 34, "opacity": 0.4 },
+    "fadeOutMs": 300,
+    "fadeInMs": 700,
+    "fadeInAt": 0.5,
+    "firstDelayMs": 1500,
+    "reducedMotionFadeMs": 150
+  },
+  "orientations": {
+    "orizzontale": {
+      "image": { "file": "A-0.1-01-corridoio.png", "width": 5504, "height": 3072 },
+      "horizontalFovDeg": 70,
+      "vanishingPoint": [0.5, 0.5],
+      "leftWall": {
+        "nearTop": [0.237, 0],
+        "farTop": [0.452, 0.409],
+        "nearBottom": [0.148, 1],
+        "farBottom": [0.452, 0.568]
+      },
+      "wallHeightCm": 330,
+      "stanza": {
+        "traviCm": 330,
+        "assitoCm": 357,
+        "finestra": { "larghezzaCm": 127, "davanzaleCm": 160, "cimaCm": 304 },
+        "pianta": { "xCm": 98, "dalFondoCm": 60, "larghezzaCm": 92, "altezzaCm": 142 }
+      },
+      "view": { "fit": "contain", "zoom": 1, "centre": [0.5, 0.5] },
+      "gapColor": "#d9c3ad",
+      "hang": {
+        "heightCm": 155,
+        "spacingCm": 220,
+        "focusDistanceCm": 330,
+        "visibleAhead": 3,
+        "defaultLongSideCm": 60,
+        "clearanceTopCm": 45,
+        "clearanceBottomCm": 30,
+        "frameCm": 4,
+        "shadow": { "towardViewerCm": 3, "downCm": 4, "blurCm": 6, "opacity": 0.38 },
+        "lighting": { "ombra": 0.87, "sole": 1 }
+      },
+      "zoom": {
+        "durationMs": 1800,
+        "easing": "easeInOutSine",
+        "reducedMotionMs": 250,
+        "panelFadeMs": 250,
+        "controlsFadeMs": 400,
+        "wallMargin": 0.08,
+        "stackBelowAspect": 1.05,
+        "layouts": {
+          "side": { "painting": [0.03, 0.05, 0.6, 0.95], "panel": [0.62, 0.08, 0.97, 0.92] },
+          "stacked": { "painting": [0.05, 0.03, 0.95, 0.5], "panel": [0.04, 0.52, 0.96, 0.98] }
+        }
+      },
+      "walk": {
+        "durationMs": 3000,
+        "easing": "easeInOutSine",
+        "reducedMotionMs": 400,
+        "nearClipCm": 20
+      }
+    },
+    "verticale": {
+      "image": { "file": "A-0.1-01-corridoio-verticale.png", "width": 3072, "height": 5504 },
+      "horizontalFovDeg": 70,
+      "vanishingPoint": [0.5, 0.51],
+      "leftWall": {
+        "nearTop": [0, 0.054],
+        "farTop": [0.448, 0.4625],
+        "nearBottom": [0, 0.731],
+        "farBottom": [0.448, 0.533]
+      },
+      "wallHeightCm": 430,
+      "stanza": {
+        "traviCm": 404,
+        "assitoCm": 430,
+        "finestra": { "larghezzaCm": 112, "davanzaleCm": 174, "cimaCm": 354 },
+        "pianta": { "xCm": 112, "dalFondoCm": 60, "larghezzaCm": 112, "altezzaCm": 172 }
+      },
+      "view": { "fit": "cover", "zoom": 1.5, "centre": [0.3, 0.5] },
+      "gapColor": "#d9c3ad",
+      "hang": {
+        "heightCm": 155,
+        "spacingCm": 220,
+        "focusDistanceCm": 330,
+        "visibleAhead": 3,
+        "defaultLongSideCm": 60,
+        "clearanceTopCm": 45,
+        "clearanceBottomCm": 30,
+        "frameCm": 4,
+        "shadow": { "towardViewerCm": 3, "downCm": 4, "blurCm": 6, "opacity": 0.38 },
+        "lighting": { "ombra": 0.87, "sole": 1 }
+      },
+      "zoom": {
+        "durationMs": 1800,
+        "easing": "easeInOutSine",
+        "reducedMotionMs": 250,
+        "panelFadeMs": 250,
+        "controlsFadeMs": 400,
+        "wallMargin": 0.08,
+        "stackBelowAspect": 1.05,
+        "layouts": {
+          "side": { "painting": [0.03, 0.05, 0.6, 0.95], "panel": [0.62, 0.08, 0.97, 0.92] },
+          "stacked": { "painting": [0.05, 0.03, 0.95, 0.5], "panel": [0.04, 0.52, 0.96, 0.98] }
+        }
+      },
+      "walk": {
+        "durationMs": 3000,
+        "easing": "easeInOutSine",
+        "reducedMotionMs": 400,
+        "nearClipCm": 20
+      }
+    }
+  }
+}
