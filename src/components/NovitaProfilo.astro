@@ -1,0 +1,79 @@
+---
+// The two choices of the profile (0.8-T6, D311, D312), inside AccediDialog.astro.
+// Off until the account asks for them; novita-profilo-client.mjs reads and saves.
+import { t, tPrefisso } from '../lib/strings';
+
+interface Props {
+  idPrefix: string;
+  titolo: 'h2' | 'h3';
+}
+
+const { idPrefix, titolo: Titolo } = Astro.props;
+const id = `${idPrefix}-novita`;
+---
+
+<fieldset class="novita-profilo" data-novita-profilo data-testi={JSON.stringify(tPrefisso('novita.profilo.'))}>
+  <legend><Titolo>{t('novita.profilo.titolo')}</Titolo></legend>
+  {
+    ['lettera', 'cuori'].map((scelta) => (
+      <label>
+        <input type="checkbox" name={`${id}-${scelta}`} data-scelta={scelta} disabled />
+        <span>{t(`novita.profilo.${scelta}`)}</span>
+      </label>
+    ))
+  }
+  <p>{t('novita.profilo.nota')}</p>
+  <p class="novita-profilo__esito" data-novita-esito role="status"></p>
+</fieldset>
+
+<style>
+  .novita-profilo {
+    align-self: stretch;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .novita-profilo legend {
+    padding: 0;
+  }
+
+  .novita-profilo :is(h2, h3) {
+    margin: 0;
+    font-size: 1.125rem;
+  }
+
+  .novita-profilo label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    padding: var(--space-1) 0;
+    cursor: pointer;
+  }
+
+  .novita-profilo input {
+    flex: none;
+    width: 1.375rem;
+    height: 1.375rem;
+    margin: 0;
+    accent-color: var(--color-accent);
+  }
+
+  .novita-profilo input:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .novita-profilo p {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+  }
+
+  .novita-profilo .novita-profilo__esito {
+    color: var(--color-text);
+    font-weight: 600;
+  }
+</style>

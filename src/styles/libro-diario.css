@@ -1,0 +1,165 @@
+/* The materials of Marina's diary (0.9-T17, D242): the table seen from above,
+   the leather boards, the block of pages. Used by /diario and by the studio,
+   whose open diary grows into this one (diario-zoom.mjs). Images drawn by
+   scripts/diario-texture.mjs, placeholders until the image review (D237). */
+.tavolo-diario {
+  background: #6b3d2b url('../../assets/placeholders/diario-tavolo.webp') 42% 40% / cover no-repeat;
+}
+
+.libro {
+  --bordo: 14px;
+  --taglio: 8px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  perspective: 1900px;
+}
+
+.libro__ombra {
+  position: absolute;
+  inset: calc(-1 * var(--bordo));
+  border-radius: 8px;
+  box-shadow:
+    0 2px 5px rgb(20 6 2 / 0.6),
+    10px 16px 26px rgb(20 6 2 / 0.55),
+    26px 40px 70px rgb(20 6 2 / 0.5);
+}
+
+.libro__piatto {
+  position: absolute;
+  top: calc(-1 * var(--bordo));
+  bottom: calc(-1 * var(--bordo));
+  width: calc(50% + var(--bordo));
+  background: #6f2422 url('../../assets/placeholders/diario-cuoio.webp') center / 100% 100%;
+  box-shadow: inset 0 0 0 1px rgb(40 8 6 / 0.55), inset 0 1px 2px 1px rgb(255 190 150 / 0.28);
+}
+
+.libro__piatto--sx {
+  left: calc(-1 * var(--bordo));
+  border-radius: 8px 0 0 8px;
+}
+
+.libro__piatto--dx {
+  right: calc(-1 * var(--bordo));
+  border-radius: 0 8px 8px 0;
+}
+
+/* The edges of the other pages: more of them on the left as the reading goes on. */
+.libro__taglio {
+  position: absolute;
+  top: 1px;
+  bottom: -4px;
+  width: calc(1px + var(--taglio) * var(--quanto, 0.5));
+  background: repeating-linear-gradient(90deg, #e9d6ae 0 1px, #a98455 1px 1.6px, #f4e6c6 1.6px 2.6px, #b8946a 2.6px 3px);
+  box-shadow: 0 2px 3px rgb(30 10 4 / 0.5);
+}
+
+.libro__taglio--sx {
+  --quanto: calc(0.3 + 0.7 * var(--letto, 0.1));
+  right: 100%;
+  border-radius: 3px 0 0 4px;
+}
+
+.libro__taglio--dx {
+  --quanto: calc(1 - 0.7 * var(--letto, 0.1));
+  left: 100%;
+  border-radius: 0 3px 4px 0;
+}
+
+/* The lower edge of the block, under both pages. */
+.libro__piede {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 4px;
+  background: repeating-linear-gradient(0deg, #a98455 0 0.6px, #eedcb6 0.6px 1.6px);
+  box-shadow: 0 2px 3px rgb(30 10 4 / 0.5);
+}
+
+.libro__segnalibro {
+  position: absolute;
+  z-index: 0;
+  left: calc(50% + 6px);
+  bottom: -34px;
+  width: 13px;
+  height: 46px;
+  background: linear-gradient(90deg, #7f2320, #b8443a 45%, #8d2a26);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%);
+  transform: rotate(-4deg);
+  transform-origin: 50% 0;
+}
+
+.faccia {
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  overflow: hidden;
+  background: #f3e5c8 url('../../assets/placeholders/diario-carta.webp') center / 100% 100%;
+}
+
+/* Each page dips into the spine and swells before it. */
+.faccia--sinistra {
+  left: 0;
+  background:
+    linear-gradient(270deg, rgb(30 10 3 / 0.72), rgb(50 20 8 / 0.42) 3%, rgb(70 32 12 / 0.22) 10%, transparent 24%, rgb(255 251 236 / 0.35) 40%, transparent 62%),
+    #f3e5c8 url('../../assets/placeholders/diario-carta.webp') center / 100% 100%;
+}
+
+.faccia--destra {
+  left: 50%;
+  background:
+    linear-gradient(90deg, rgb(30 10 3 / 0.6), rgb(50 20 8 / 0.34) 3%, rgb(70 32 12 / 0.17) 10%, transparent 24%, rgb(255 251 236 / 0.4) 40%, transparent 62%),
+    #f3e5c8 url('../../assets/placeholders/diario-carta.webp') center / 100% 100%;
+}
+
+.faccia--sinistra.risguardo {
+  background:
+    linear-gradient(270deg, rgb(30 10 3 / 0.72), rgb(50 20 8 / 0.42) 3%, rgb(70 32 12 / 0.2) 10%, transparent 24%),
+    #7d8a7c url('../../assets/placeholders/diario-marmo.webp') center / 100% 100%;
+}
+
+.faccia--destra.risguardo {
+  background:
+    linear-gradient(90deg, rgb(30 10 3 / 0.6), rgb(50 20 8 / 0.34) 3%, rgb(70 32 12 / 0.17) 10%, transparent 24%),
+    #7d8a7c url('../../assets/placeholders/diario-marmo.webp') center / 100% 100%;
+}
+
+/* The drawn frame of an old storybook. */
+.faccia::before {
+  content: '';
+  position: absolute;
+  z-index: 4;
+  inset: 7px;
+  border: 26px solid transparent;
+  border-image: url('../../assets/placeholders/diario-cornice.svg') 40 / 26px stretch;
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+.risguardo::before {
+  display: none;
+}
+
+/* Closed: only the right-hand half, under its cover. */
+.libro--chiuso :is(.libro__piatto--sx, .libro__taglio--sx, .libro__segnalibro, .libro__piede) {
+  visibility: hidden;
+}
+
+.libro--chiuso .libro__ombra {
+  left: 50%;
+}
+
+@media (max-width: 719px) {
+  .libro {
+    --bordo: 9px;
+    --taglio: 5px;
+  }
+
+  .faccia::before {
+    inset: 4px;
+    border-width: 20px;
+    border-image-width: 20px;
+  }
+}

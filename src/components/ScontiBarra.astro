@@ -1,0 +1,204 @@
+---
+// The bar of the three discounts (0.9-T4, D354) in the header, for who is signed in:
+// one stretch and one mark for each 5%. It opens the profile, where they are listed.
+// Below it, the message when one is unlocked. sconti-client.mjs shows both.
+import { TIPI_SCONTO } from '../lib/sconti.mjs';
+import { t, tPrefisso } from '../lib/strings';
+
+const testi = { 'sconti.barra.etichetta': t('sconti.barra.etichetta'), 'sconti.ospite.gia': t('sconti.ospite.gia'), ...tPrefisso('sconti.nuovo.') };
+---
+
+<a href="/accedi" class="sconti-barra" data-sconti-barra data-testi={JSON.stringify(testi)} hidden>
+  {
+    TIPI_SCONTO.map((tipo) => (
+      <span class="sconti-barra__parte" data-parte={tipo}>
+        <span class="sconti-barra__linea" />
+        <svg class="sconti-barra__segno" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+          <circle cx="8" cy="8" r="7" />
+          <path d="M4.6 8.3l2.3 2.3 4.5-4.8" />
+        </svg>
+      </span>
+    ))
+  }
+  <span class="sconti-barra__percento" data-sconti-percento></span>
+</a>
+
+{/* For a guest, in the bar's place: the 5% that waits for an email (0.9-T16). */}
+<button type="button" class="sconti-ospite-apri" data-sconti-ospite-apri hidden></button>
+
+<div class="sconti-nuovo" popover="manual" data-sconti-nuovo hidden>
+  <div role="status" data-sconti-nuovo-testo></div>
+  <p>{t('sconti.nuovo.come')}</p>
+  <div class="sconti-nuovo__azioni">
+    <a href="/accedi">{t('sconti.nuovo.vedi')}</a>
+    <button type="button" data-sconti-nuovo-chiudi>{t('sconti.nuovo.chiudi')}</button>
+  </div>
+</div>
+
+<script>
+  import { initSconti } from '../lib/sconti-client.mjs';
+
+  initSconti();
+</script>
+
+<style>
+  .sconti-barra:not([hidden]) {
+    display: flex;
+    align-items: center;
+    flex: none;
+    min-height: 44px;
+    margin-left: auto;
+    padding: 0 var(--space-1);
+    color: var(--color-wood);
+    text-decoration: none;
+  }
+
+  .sconti-ospite-apri:not([hidden]) {
+    flex: none;
+    min-height: 44px;
+    margin-left: auto;
+    padding: 0 var(--space-1);
+    border: 0;
+    background: none;
+    color: var(--color-wood);
+    font: inherit;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .sconti-barra__parte {
+    display: flex;
+    align-items: center;
+  }
+
+  .sconti-barra__linea {
+    width: 1.75rem;
+    height: 0.375rem;
+    background: linear-gradient(var(--color-leaf) 0 0) 0 0 / calc(var(--quota, 0) * 100%) 100% no-repeat var(--color-border);
+    transition: background-size 0.6s ease;
+  }
+
+  .sconti-barra__parte:first-child .sconti-barra__linea {
+    border-radius: 0.25rem 0 0 0.25rem;
+  }
+
+  .sconti-barra__segno {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0 -1px;
+    fill: var(--color-paper);
+    stroke: var(--color-wood);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .sconti-barra__segno path {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 2;
+  }
+
+  [data-fatto] .sconti-barra__segno {
+    fill: var(--color-leaf);
+    stroke: var(--color-leaf);
+  }
+
+  [data-fatto] .sconti-barra__segno path {
+    stroke: var(--color-paper);
+  }
+
+  .sconti-barra__percento {
+    min-width: 2.25rem;
+    margin-left: var(--space-1);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-align: right;
+  }
+
+  /* No room beside the menu: under the site's name, so the header stays as tall as it is. */
+  @media (max-width: 1199px) {
+    .sconti-barra:not([hidden]) {
+      position: absolute;
+      left: var(--space-4);
+      bottom: 0;
+      align-items: flex-end;
+      margin: 0;
+      padding: 0 0 0.1875rem;
+      line-height: 1;
+    }
+
+    .sconti-ospite-apri:not([hidden]) {
+      position: absolute;
+      left: var(--space-4);
+      bottom: 0;
+      display: flex;
+      align-items: flex-end;
+      margin: 0;
+      padding: 0 0 0.1875rem;
+      font-size: 0.875rem;
+      line-height: 1;
+    }
+
+    .sconti-barra__linea {
+      width: 1.25rem;
+    }
+
+    .sconti-barra__segno {
+      width: 0.9375rem;
+      height: 0.9375rem;
+    }
+
+    .sconti-barra__percento {
+      font-size: 0.875rem;
+    }
+  }
+
+  .sconti-nuovo {
+    position: fixed;
+    inset: 4.5rem 0 auto;
+    z-index: 90;
+    width: min(24rem, calc(100% - 2 * var(--space-3)));
+    margin: 0 auto;
+    padding: var(--space-3);
+    border: 1px solid var(--color-leaf);
+    border-radius: 0.5rem;
+    background: var(--color-paper);
+    color: var(--color-text);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  }
+
+  .sconti-nuovo p,
+  .sconti-nuovo :global(p) {
+    margin: 0 0 var(--space-2);
+  }
+
+  .sconti-nuovo :global(strong) {
+    white-space: nowrap;
+  }
+
+  .sconti-nuovo__azioni {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .sconti-nuovo__azioni a,
+  .sconti-nuovo__azioni button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-wood);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+</style>
