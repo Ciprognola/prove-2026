@@ -1,0 +1,63 @@
+---
+// The newsletter's page (0.8-T6, D311): the form without JS-made popups, and where
+// the emails' link to stop arrives, `#ferma=…` (novita-client.mjs).
+import BaseLayout from '../layouts/BaseLayout.astro';
+import NovitaForm from '../components/NovitaForm.astro';
+import { t, tPrefisso } from '../lib/strings';
+---
+
+<BaseLayout title={t('novita.pagina')}>
+  <div class="novita" data-novita-pagina data-testi={JSON.stringify(tPrefisso('novita.'))}>
+    <h1>{t('novita.pagina')}</h1>
+    <p class="novita__messaggio" data-novita-messaggio role="status" tabindex="-1"></p>
+    <section data-novita-vista="modulo">
+      <NovitaForm idPrefix="pagina" />
+    </section>
+    <section data-novita-vista="attesa" hidden>
+      <h2>{t('novita.ferma.titolo')}</h2>
+      <p role="status">{t('novita.ferma.attendi')}</p>
+    </section>
+    <section data-novita-vista="riprova" hidden>
+      <button type="button" data-novita-riprova>{t('novita.ferma.riprova')}</button>
+    </section>
+  </div>
+</BaseLayout>
+
+<style>
+  .novita {
+    max-width: 42rem;
+    margin: 0 auto;
+  }
+
+  .novita h1 {
+    margin-top: 0;
+  }
+
+  .novita__messaggio {
+    padding: var(--space-2) var(--space-3);
+    border-radius: 0.25rem;
+    background: color-mix(in srgb, var(--color-leaf) 15%, var(--color-paper));
+    font-weight: 600;
+  }
+
+  .novita__messaggio:empty {
+    display: none;
+  }
+
+  .novita section > button {
+    min-height: 44px;
+    padding: var(--space-2) var(--space-4);
+    border: 0;
+    border-radius: 0.25rem;
+    background: var(--color-accent);
+    color: var(--color-paper);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .novita section > button:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+</style>
