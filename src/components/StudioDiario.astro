@@ -1,0 +1,150 @@
+---
+// Marina's diary, open in the studio (0.9-T2, D242): on the table, or on a
+// stool where the upright picture has no table. A placeholder drawing until
+// the image review (D237). It lies in the room's box, so it moves and zooms
+// with it; where is in studio-scena.json. Once the journey has begun
+// studio-client.mjs makes it open in a tab of its own, so no answer is lost.
+// Before that, one goes down into it (0.9-T17, diario-zoom.mjs).
+import tavolo from '../../assets/placeholders/diario-aperto.svg';
+import sgabello from '../../assets/placeholders/diario-sgabello.svg';
+import scena from '../data/studio-scena.json';
+import '../styles/hud.css';
+import '../styles/libro-diario.css';
+import { t } from '../lib/strings';
+
+const { orizzontale, verticale } = scena.orientations;
+const pct = (v: number) => `${(v * 100).toFixed(3)}%`;
+const posto = [
+  ...([['o', orizzontale.diario], ['v', verticale.diario]] as const).map(([s, d]) => `--dl-${s}:${pct(d.left)};--dt-${s}:${pct(d.top)};--dw-${s}:${pct(d.width)}`),
+].join(';');
+---
+
+<a
+  class="studio-diario"
+  href="/diario"
+  data-diario
+  data-studio-diario
+  data-etichetta={t('ingressi_diario.studio')}
+  data-etichetta-scheda={t('ingressi_diario.studio_scheda')}
+  aria-label={t('ingressi_diario.studio')}
+  style={posto}
+>
+  <picture>
+    <source media="(orientation: portrait)" srcset={sgabello.src} width={sgabello.width} height={sgabello.height} />
+    <img src={tavolo.src} width={tavolo.width} height={tavolo.height} alt="" draggable="false" />
+  </picture>
+  <span class="studio-diario__nome hud-cartellino" aria-hidden="true">{t('ingressi_diario.nome')}</span>
+</a>
+
+<script>
+  import { initDiarioZoom } from '../lib/diario-zoom.mjs';
+
+  const link = document.querySelector<HTMLAnchorElement>('[data-studio-diario]');
+  const stanza = link?.closest<HTMLElement>('[data-studio]');
+  const scena = link?.closest<HTMLElement>('.studio__piano');
+  if (link && stanza && scena) initDiarioZoom({ link, stanza, scena });
+</script>
+
+{/* Global: diario-zoom.mjs makes it. */}
+<style is:global>
+  .zoom-diario {
+    position: fixed;
+    z-index: 40;
+    inset: 0;
+    overflow: hidden;
+  }
+
+  .zoom-diario__tavolo {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+  }
+
+  .zoom-diario .libro {
+    transform-origin: 50% 50%;
+    will-change: transform;
+  }
+
+  .zoom-diario--prova {
+    width: 2px;
+    height: 2px;
+    opacity: 0.01;
+    pointer-events: none;
+  }
+</style>
+
+<style>
+  .studio-diario {
+    position: absolute;
+    left: var(--dl-o);
+    top: var(--dt-o);
+    width: var(--dw-o);
+    z-index: 1;
+    color: var(--color-ink);
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (orientation: portrait) {
+    .studio-diario {
+      left: var(--dl-v);
+      top: var(--dt-v);
+      width: var(--dw-v);
+    }
+  }
+
+  /* At least 44 px to tap, also where the book is drawn small. */
+  .studio-diario::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+
+  .studio-diario img {
+    display: block;
+    width: 100%;
+    height: auto;
+    user-select: none;
+    -webkit-user-drag: none;
+    transition: filter 0.2s ease;
+  }
+
+  .studio-diario:hover img,
+  .studio-diario:focus-visible img {
+    filter: brightness(1.12) drop-shadow(0 0 6px var(--color-glow));
+  }
+
+  .studio-diario:focus-visible {
+    outline: 3px solid var(--color-glow);
+    outline-offset: 4px;
+    border-radius: 4px;
+  }
+
+  .studio-diario__nome {
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    margin-top: 2px;
+    transform: translateX(-50%);
+    padding: 0.15rem 0.45rem;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+
+  /* On the stool's legs: under its feet the scene ends. */
+  @media (orientation: portrait) {
+    .studio-diario__nome {
+      top: 48%;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .studio-diario img {
+      transition: none;
+    }
+  }
+</style>

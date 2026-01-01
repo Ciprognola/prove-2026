@@ -1,0 +1,32 @@
+{
+  "versione": 1,
+  "nota": "D136: the painting methods a visitor can ask for in Q4 besides the three cards (Acquerello, Acrilico, Olio) and Decidi tu. Methods only, never art movements or artists: the subject is always the visitor's reference photo and only how it is painted changes. \"nome\" is visible content (the source of these names, like painting titles; not in docs/copy-it.md). \"aspetto\": the painting engine's mode for the easel preview (acquerello, acrilico, olio or tempera). \"tono\": \"grigio\", \"seppia\" or null, a display filter on the easel canvas (CSS grayscale / sepia), not a repaint. Each choice adds \"supplementoAltraTecnica\" of dimmi-configuratore.json. An invalid file fails the build (validateTecnicheAltre in src/lib/tecniche-altre.mjs).",
+  "tecniche": [
+    { "id": "tempera", "nome": "Tempera", "aspetto": "tempera", "tono": null },
+    { "id": "gouache", "nome": "Gouache", "aspetto": "tempera", "tono": null },
+    { "id": "bianco-e-nero", "nome": "Bianco e nero", "aspetto": "acrilico", "tono": "grigio" },
+    { "id": "seppia", "nome": "Seppia", "aspetto": "acrilico", "tono": "seppia" },
+    { "id": "grisaille", "nome": "Grisaille (chiaroscuro in grigio)", "aspetto": "olio", "tono": "grigio" },
+    { "id": "monocromo", "nome": "Monocromo (un solo colore)", "aspetto": "acrilico", "tono": null },
+    { "id": "matita", "nome": "Matita (grafite)", "aspetto": "acquerello", "tono": "grigio" },
+    { "id": "matite-colorate", "nome": "Matite colorate", "aspetto": "acquerello", "tono": null },
+    { "id": "carboncino", "nome": "Carboncino", "aspetto": "acrilico", "tono": "grigio" },
+    { "id": "sanguigna", "nome": "Sanguigna", "aspetto": "acrilico", "tono": "seppia" },
+    { "id": "pastello-secco", "nome": "Pastello secco (gessetti)", "aspetto": "acquerello", "tono": null },
+    { "id": "pastello-a-olio", "nome": "Pastello a olio", "aspetto": "olio", "tono": null },
+    { "id": "inchiostro-di-china", "nome": "Inchiostro di china", "aspetto": "acquerello", "tono": "grigio" },
+    { "id": "inchiostro-acquerellato", "nome": "Inchiostro acquerellato", "aspetto": "acquerello", "tono": null },
+    { "id": "penna-a-sfera", "nome": "Penna a sfera", "aspetto": "acquerello", "tono": "grigio" },
+    { "id": "spatola", "nome": "A spatola", "aspetto": "olio", "tono": null },
+    { "id": "materico", "nome": "Pittura materica (a impasto)", "aspetto": "olio", "tono": null },
+    { "id": "velature", "nome": "A velature", "aspetto": "olio", "tono": null },
+    { "id": "puntinismo", "nome": "A puntini (puntinismo)", "aspetto": "acrilico", "tono": null },
+    { "id": "encausto", "nome": "Encausto (cera)", "aspetto": "olio", "tono": null },
+    { "id": "tecnica-mista", "nome": "Tecnica mista", "aspetto": "acrilico", "tono": null },
+    { "id": "collage", "nome": "Collage", "aspetto": "acrilico", "tono": null },
+    { "id": "aerografo", "nome": "Aerografo", "aspetto": "acrilico", "tono": null },
+    { "id": "vernice-spray", "nome": "Vernice spray", "aspetto": "acrilico", "tono": null },
+    { "id": "smalto", "nome": "Smalto", "aspetto": "acrilico", "tono": null },
+    { "id": "foglia-oro", "nome": "Con foglia d'oro", "aspetto": "olio", "tono": null }
+  ]
+}
