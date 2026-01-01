@@ -1,0 +1,55 @@
+---
+// A painting's lasting link (0.9.5-T2, D495, D496), for posts and ads. Nobody
+// sees a page here: it goes on at once to the room where the painting hangs now,
+// with `?da=` and the rest of the address. It is a file and not a redirect so
+// that a chat or a social network finds the painting's name and picture in it.
+// Built again at every publication, so it follows a painting to another room.
+import { createHash } from 'node:crypto';
+import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
+import { getCollection } from 'astro:content';
+import '../../../styles/tokens.css';
+import Seo from '../../../components/Seo.astro';
+import { linkQuadro, stanzaQuadro } from '../../../lib/link-quadro.mjs';
+import { metadataLine, saleArea } from '../../../lib/quadro-dettagli.mjs';
+import { getSiteMode } from '../../../lib/site-mode';
+import { t } from '../../../lib/strings';
+
+export const getStaticPaths = (async () => {
+  if (getSiteMode() === 'coming-soon') return [];
+  return (await getCollection('quadri')).filter((q) => q.data.pubblicato).map((q) => ({ params: { slug: q.data.slug }, props: { quadro: q.data } }));
+}) satisfies GetStaticPaths;
+
+const { quadro } = Astro.props as InferGetStaticPropsType<typeof getStaticPaths>;
+const { titolo, slug, immagine, alt } = quadro;
+const title = t('seo.quadro.titolo').replace('{titolo}', titolo);
+const meta = metadataLine(quadro, { dimensioni: t('quadro.dimensioni'), diametro: t('quadro.diametro') });
+const descrizione = [meta, t(`seo.quadro.${saleArea(quadro)?.kind ?? 'mio'}`)].filter(Boolean).join('. ');
+// The picture's address changes with the photo: Facebook and WhatsApp keep a picture by its address.
+const versione = createHash('sha256').update(immagine.src).digest('hex').slice(0, 8);
+const verso = stanzaQuadro(quadro);
+---
+
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>{title}</title>
+    <Seo title={title} descrizione={descrizione} immagine={{ src: `${linkQuadro(slug)}anteprima.jpg?v=${versione}`, alt }} />
+    {/* The same script on every link, or each would need its own line in the security policy (scripts/intestazioni.mjs).
+        The room would see this site as the one before it: the real one is left for the visit counts (visite-client.mjs). */}
+    <script is:inline data-verso={verso}>
+      (function (verso) {
+        try {
+          sessionStorage.setItem('casa-di-marina.link-da', document.referrer ? new URL(document.referrer).hostname : '');
+        } catch (e) {}
+        location.replace(verso + location.search.replace(/^\?/, '&') + location.hash);
+      })(document.currentScript.dataset.verso);
+    </script>
+  </head>
+  <body>
+    <noscript><p><a href={verso}>{title}</a></p></noscript>
+  </body>
+</html>

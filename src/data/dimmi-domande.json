@@ -1,0 +1,108 @@
+{
+  "nota": "0.5-T3: the nine questions of the journey, in order; the step number is the place in the list, not the \"id\". Wording is in docs/copy-it.md (every value below named \"testo\", \"titolo\" … is a string key). Reorder or reword here and there, no code change. An invalid file fails the build (validateDomande in src/lib/percorso.mjs). \"sospese\": questions on hold, no longer asked (D515); older requests still show their answer in Posta.",
+  "domande": [
+    {
+      "id": "q1",
+      "tipo": "tela",
+      "titolo": "dimmi.q1.titolo",
+      "etichettaForma": "dimmi.q1.forma",
+      "etichettaMisura": "dimmi.q1.misura",
+      "forme": [
+        { "valore": "orizzontale", "testo": "dimmi.forma.orizzontale" },
+        { "valore": "verticale", "testo": "dimmi.forma.verticale" },
+        { "valore": "tondo", "testo": "dimmi.forma.tondo" }
+      ],
+      "misure": [
+        { "valore": "piccola", "testo": "dimmi.misura.piccola" },
+        { "valore": "media", "testo": "dimmi.misura.media" },
+        { "valore": "grande", "testo": "dimmi.misura.grande" }
+      ]
+    },
+    {
+      "id": "q2",
+      "tipo": "foto",
+      "titolo": "dimmi.q2.titolo",
+      "suggerimento": "dimmi.q2.suggerimento"
+    },
+    {
+      "id": "q3",
+      "tipo": "scelta",
+      "campo": "soggetto",
+      "titolo": "dimmi.q3.titolo",
+      "opzioni": [
+        { "valore": "persona", "testo": "dimmi.q3.persona" },
+        { "valore": "persone", "testo": "dimmi.q3.persone" },
+        { "valore": "animale", "testo": "dimmi.q3.animale" },
+        { "valore": "luogo", "testo": "dimmi.q3.luogo" },
+        { "valore": "altro", "testo": "dimmi.q3.altro" }
+      ]
+    },
+    {
+      "id": "q4",
+      "tipo": "tecnica",
+      "campo": "tecnica",
+      "titolo": "dimmi.q4.titolo",
+      "opzioni": [
+        { "valore": "acquerello", "testo": "dimmi.tecnica.acquerello", "descrizione": "dimmi.tecnica.acquerello.descr" },
+        { "valore": "acrilico", "testo": "dimmi.tecnica.acrilico", "descrizione": "dimmi.tecnica.acrilico.descr" },
+        { "valore": "olio", "testo": "dimmi.tecnica.olio", "descrizione": "dimmi.tecnica.olio.descr" },
+        { "valore": "decidi", "testo": "dimmi.tecnica.decidi", "descrizione": "dimmi.tecnica.decidi.descr" }
+      ]
+    },
+    {
+      "id": "q5",
+      "tipo": "scelta",
+      "campo": "perChi",
+      "titolo": "dimmi.q5.titolo",
+      "opzioni": [
+        { "valore": "me", "testo": "dimmi.q5.me" },
+        { "valore": "regalo", "testo": "dimmi.q5.regalo", "segue": { "campo": "messaggio", "tipo": "testoLungo", "etichetta": "dimmi.q5.messaggio", "max": 300, "obbligatorio": false, "suggerimento": "dimmi.q5.messaggio.suggerimento" } }
+      ]
+    },
+    {
+      "id": "q7",
+      "tipo": "scelta",
+      "campo": "quando",
+      "titolo": "dimmi.q7.titolo",
+      "opzioni": [
+        { "valore": "nofretta", "testo": "dimmi.q7.nofretta" },
+        { "valore": "duemesi", "testo": "dimmi.q7.duemesi" },
+        { "valore": "unmese", "testo": "dimmi.q7.unmese" },
+        { "valore": "data", "testo": "dimmi.q7.data", "segue": { "campo": "data", "tipo": "data", "etichetta": "dimmi.q7.scegli", "minGiorni": 14, "obbligatorio": true } }
+      ]
+    },
+    {
+      "id": "q8",
+      "tipo": "consegna",
+      "campo": "consegna",
+      "titolo": "dimmi.q8.titolo"
+    },
+    {
+      "id": "q9",
+      "tipo": "prezzo",
+      "titolo": "dimmi.q9.titolo"
+    },
+    {
+      "id": "q10",
+      "tipo": "testo",
+      "campo": "altro",
+      "titolo": "dimmi.q10.titolo",
+      "facoltativo": "dimmi.q10.facoltativo",
+      "max": 1000
+    }
+  ],
+  "sospese": [
+    {
+      "id": "q6",
+      "tipo": "scelta",
+      "campo": "dove",
+      "titolo": "dimmi.q6.titolo",
+      "opzioni": [
+        { "valore": "soggiorno", "testo": "dimmi.q6.soggiorno" },
+        { "valore": "camera", "testo": "dimmi.q6.camera" },
+        { "valore": "studio", "testo": "dimmi.q6.studio" },
+        { "valore": "nonso", "testo": "dimmi.q6.nonso" }
+      ]
+    }
+  ]
+}
