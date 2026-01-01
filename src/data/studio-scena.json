@@ -1,0 +1,41 @@
+{
+  "nota": "0.5-T2, ADR-010. Geometry measured from the approved files by scripts/studio-capture/measure.py (all values are fractions of the image, 0-1). Canvas size rule: a canvas's cm become image height at (easel.bottom - easel.top) / easelHeightCm per cm, so the canvas sits on the easel at its real scale; the scale is capped so that the tallest canvas (maxCanvasCm) fills at most maxCanvasShare of the space between the ceiling beams (beamBottom) and the ledge (ledge.top). validateStudioScena proves it: a config whose largest canvas would reach the beams fails the build. zoomFine (0.5.5-T1, D160): the end card zooms the room so the canvas fills at most `quota` of the free area, and never more than `max` times; the PO tunes both here. bozzaMs, stageMs (0.8-T7, D333): how long the first draft and each later stage take to be drawn. diario (0.9-T2, D242): where Marina's open diary lies, on the table or on its stool; its height follows the drawing.",
+  "orientations": {
+    "orizzontale": {
+      "image": { "file": "A-0.5-01-studio.png", "width": 5504, "height": 3072 },
+      "focus": [50, 50],
+      "beamBottom": 0.1471,
+      "mastX": 0.5009,
+      "easel": { "top": 0.1898, "bottom": 0.9225 },
+      "ledge": { "top": 0.5864, "left": 0.4337, "right": 0.5672 },
+      "ledgeFront": { "top": 0.5864, "bottom": 0.5908, "left": 0.4337, "right": 0.5672 },
+      "diario": { "left": 0.153, "top": 0.604, "width": 0.092 }
+    },
+    "verticale": {
+      "image": { "file": "A-0.5-01-studio-verticale.png", "width": 3072, "height": 5504 },
+      "focus": [50, 50],
+      "beamBottom": 0.1446,
+      "mastX": 0.5024,
+      "easel": { "top": 0.1891, "bottom": 0.9233 },
+      "ledge": { "top": 0.5875, "left": 0.29, "right": 0.7132 },
+      "ledgeFront": { "top": 0.5875, "bottom": 0.5916, "left": 0.29, "right": 0.7132 },
+      "diario": { "left": 0.755, "top": 0.733, "width": 0.225 }
+    }
+  },
+  "easelHeightCm": 190,
+  "maxCanvasCm": 100,
+  "maxCanvasShare": 0.92,
+  "canvasShadow": { "dx": 0.0035, "dy": 0.005, "blur": 0.01, "opacity": 0.3 },
+  "photo": {
+    "widthShare": 0.42,
+    "tiltDeg": 4,
+    "pegOverlap": 0.1,
+    "minShare": 0.7,
+    "pegWidthShare": 0.22,
+    "pegOffset": { "x": 0.04, "y": -0.03 }
+  },
+  "zoomFine": { "quota": 0.55, "max": 1.8 },
+  "canvasMs": 250,
+  "bozzaMs": 3000,
+  "stageMs": 2200
+}

@@ -1,0 +1,268 @@
+---
+import { Picture } from 'astro:assets';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import esterno from '../../assets/approved/A-0.1-01-esterno.png';
+import { t } from '../lib/strings';
+import { HOME_REVEAL } from '../lib/home-reveal-config.mjs';
+
+const focal = `${HOME_REVEAL.focal.x}% ${HOME_REVEAL.focal.y}%`;
+const crop = `${HOME_REVEAL.crop.x}% ${HOME_REVEAL.crop.y}%`;
+---
+
+<BaseLayout title={t('seo.home.titolo')} fullBleed bare>
+  <!-- 0.8-T7b: with JavaScript on and a reveal about to play, the finished painting is
+       hidden from the very first paint, so it does not show before its own drawing;
+       if the page's script has not started after 8 s, it shows. "Entra" is there from
+       the first moment, drawing or not (0.9.2-T6, D453). -->
+  <script is:inline>
+    try {
+      var seen = false;
+      try {
+        seen = localStorage.getItem('casa-marina:home-reveal-seen') === '1';
+      } catch (e) {}
+      var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!seen && !reduced) {
+        var html = document.documentElement;
+        html.classList.add('reveal-pending');
+        setTimeout(function () {
+          if (!html.dataset.reveal) html.classList.remove('reveal-pending');
+        }, 8000);
+        // "Salta" pressed before the page's script is there to hear it.
+        document.addEventListener('click', function (event) {
+          if (html.dataset.reveal || !event.target.closest('[data-reveal-skip]')) return;
+          html.classList.remove('reveal-pending');
+          try {
+            localStorage.setItem('casa-marina:home-reveal-seen', '1');
+          } catch (e) {}
+        });
+      }
+    } catch (e) {}
+  </script>
+  <div class="home-reveal" data-home-reveal>
+    <link rel="preload" as="fetch" href="/img/reveal/esterno-linee.json" crossorigin="anonymous" />
+    <canvas class="home-reveal__layer" data-reveal-velo aria-hidden="true"></canvas>
+    <canvas class="home-reveal__layer" data-reveal-canvas="/img/reveal/esterno-linee.json" aria-hidden="true"></canvas>
+
+    <Picture
+      data-reveal-final
+      class="home-reveal__layer home-reveal__final"
+      src={esterno}
+      alt={t('home.alt')}
+      widths={[480, 768, 1024, 1440, 1920, 2560, 3840]}
+      sizes="(orientation: portrait) 75vh, 100vw"
+      formats={['avif', 'webp']}
+      fallbackFormat="webp"
+      loading="eager"
+      fetchpriority="high"
+      style={`object-position: ${crop}`}
+    />
+
+    <!-- D350: geckos and butterflies, over everything drawn; empty until they are sketched. -->
+    <div class="home-reveal__animali" data-reveal-gechi aria-hidden="true"></div>
+    <div class="home-reveal__animali" data-reveal-farfalle aria-hidden="true"></div>
+
+    <div
+      class="home-reveal__mist"
+      data-entra-mist
+      aria-hidden="true"
+      style={`background: radial-gradient(circle at ${focal}, transparent 0%, #ffffff 75%)`}
+    >
+    </div>
+
+    <button type="button" class="home-reveal__skip" data-reveal-skip>{t('home.salta')}</button>
+
+    {/* 0.9.2-T1: shown by the script once the finished painting is there. */}
+    <button type="button" class="home-reveal__skip home-reveal__rivedi" data-reveal-rivedi hidden>
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5" /></svg>
+      {t('home.rivedi')}
+    </button>
+
+    <a href="/ingresso" class="home-reveal__entra" data-entra-link>{t('home.entra')}</a>
+  </div>
+</BaseLayout>
+
+<script>
+  import { initHomeReveal } from '../lib/home-reveal-client.mjs';
+
+  const root = document.querySelector('[data-home-reveal]');
+  if (root instanceof HTMLElement) initHomeReveal(root);
+</script>
+
+<style>
+  .home-reveal {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    min-height: 480px;
+    overflow: hidden;
+    background: #ffffff;
+  }
+
+  .home-reveal__layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .home-reveal__final {
+    object-fit: cover;
+    z-index: 0;
+  }
+
+  [data-reveal-velo],
+  [data-reveal-canvas] {
+    z-index: 1;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .home-reveal__animali {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+    pointer-events: none;
+    contain: strict;
+    transition: opacity 0.2s linear;
+  }
+
+  .home-reveal__animali :global(:is(.geco, .farfalla)) {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100px;
+    height: 100px;
+    will-change: transform;
+  }
+
+  .home-reveal__animali :global(.geco) {
+    transform-origin: 0 0;
+  }
+
+  /* Each moving part its own layer, as in the corridor: nothing repaints. */
+  .home-reveal__animali :global(:is(.geco__corpo, .geco__parte, .farfalla__ali)) {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50px 50px;
+    will-change: transform;
+  }
+
+  .home-reveal__animali :global(:is(.geco__svg, .farfalla__svg)) {
+    position: absolute;
+    inset: 0;
+    display: block;
+    overflow: visible;
+  }
+
+  /* Each has a pencil copy of itself on top (home-animali-client.mjs): it draws itself, then fades from the colours. */
+  .home-reveal__animali:not(.home-reveal__animali--colore) :global(svg:not(.schizzo)) {
+    display: none;
+  }
+
+  .home-reveal__animali :global(.schizzo) {
+    transition: opacity 1.6s ease;
+  }
+
+  .home-reveal__animali--colore :global(.schizzo) {
+    opacity: 0;
+  }
+
+  .home-reveal__animali :global(.schizzo [pathLength]) {
+    stroke-dasharray: 1;
+    animation: home-schizzo 1.1s ease-out backwards;
+  }
+
+  @keyframes -global-home-schizzo {
+    from {
+      stroke-dashoffset: 1;
+      fill-opacity: 0;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  .home-reveal__mist {
+    display: none;
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .home-reveal__skip {
+    position: absolute;
+    top: var(--space-4);
+    right: var(--space-4);
+    z-index: 2;
+    font: inherit;
+    background: color-mix(in srgb, var(--color-paper) 85%, transparent);
+    color: var(--color-ink);
+    border: 1px solid var(--color-border);
+    border-radius: 0.25rem;
+    padding: var(--space-2) var(--space-3);
+    cursor: pointer;
+  }
+
+  .home-reveal__rivedi {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 44px;
+  }
+
+  .home-reveal__rivedi[hidden] {
+    display: none;
+  }
+
+  .home-reveal__rivedi svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  :global(html.reveal-pending) .home-reveal:not(.home-reveal--sotto) .home-reveal__final {
+    opacity: 0;
+  }
+
+  /* Always there, also while the house draws itself (D453). */
+  .home-reveal__entra {
+    position: absolute;
+    bottom: var(--space-5);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: var(--space-3) var(--space-5);
+    border-radius: 999px;
+    background: var(--color-accent);
+    color: var(--color-paper);
+    text-decoration: none;
+    font-weight: 600;
+  }
+
+  /* The preload bar (BaseLayout) is short here and sits just above "Entra" (0.8-T7, D223). */
+  :global(main:has(> .home-reveal)) {
+    position: relative;
+  }
+
+  .home-reveal ~ :global(.precarica-barra) {
+    position: absolute;
+    top: auto;
+    left: 50%;
+    right: auto;
+    bottom: calc(var(--space-5) + 44px + var(--space-4));
+    width: 120px;
+    margin-left: -60px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--color-paper) 85%, transparent);
+  }
+</style>

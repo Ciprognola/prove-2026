@@ -1,0 +1,50 @@
+# Node / Astro
+node_modules/
+dist/
+dist-lighthouse-preview/
+dist-lighthouse-coming-soon/
+.lighthouseci/
+.astro/
+npm-debug.log*
+__pycache__/
+
+# Generated at build time from assets/approved/ (0.2-T10); never hand-placed
+public/img/reveal/
+
+# The hall with the real rooms behind its doors, painted at build time (0.9.4-T1, ADR-024); never hand-placed
+src/generated/
+
+# Copied at build time from node_modules/libheif-js (0.5.5-T2, D161); never hand-placed.
+# Its licence texts and note, next to it, are committed.
+public/vendor/libheif/libheif-bundle.mjs
+
+# Generated at build time from WORKERS_CI_BRANCH (0.2-T17); never hand-placed
+src/worker/env-target.generated.mjs
+
+# Generated at build time from content/quadri/ (0.4-T4); never hand-placed
+src/worker/catalogo.generated.mjs
+src/worker/testi.generated.mjs
+
+# Environment
+.env
+.env.*
+!.env.example
+.dev.vars
+
+# Cloudflare
+.wrangler/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Claude Code runtime
+.claude/scheduled_tasks.lock
+
+# Local photo archive (scripts/process-uploads.mjs run outside the Action)
+.archivio-foto/

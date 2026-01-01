@@ -1,0 +1,85 @@
+{
+  "nota": "What stands along the white wall (0.9.3-T3, ADR-025). pezzi: foglio, largo, alto and aria are written by scripts/arredi-muro/genera.mjs; base = how high its foot is from the floor, cm; davanti = how far it stands from the wall, cm. fila: the pieces in order, from the one left of painting 1; quota = how far each is from its painting's centre, in scene widths; - = seen in a mirror.",
+  "quota": {
+    "orizzontale": 0.4,
+    "verticale": 0.58
+  },
+  "fila": [
+    "vaso",
+    "pianta",
+    "gatto",
+    "edera",
+    "pettirosso",
+    "-pianta",
+    "-vaso",
+    "-edera",
+    "-pettirosso"
+  ],
+  "pezzi": {
+    "pianta": {
+      "base": 0,
+      "davanti": 24,
+      "foglio": [
+        0,
+        0,
+        0.35546875,
+        0.5166015625
+      ],
+      "largo": 75.83333333333334,
+      "alto": 110.20833333333334,
+      "aria": 7.083333333333334
+    },
+    "vaso": {
+      "base": 0,
+      "davanti": 22,
+      "foglio": [
+        0.35546875,
+        0,
+        0.3447265625,
+        0.451171875
+      ],
+      "largo": 73.54166666666667,
+      "alto": 96.25,
+      "aria": 7.083333333333334
+    },
+    "gatto": {
+      "base": 62,
+      "davanti": 0,
+      "foglio": [
+        0,
+        0.5166015625,
+        0.42578125,
+        0.2353515625
+      ],
+      "largo": 90.83333333333334,
+      "alto": 50.208333333333336,
+      "aria": 7.083333333333334
+    },
+    "pettirosso": {
+      "base": 176,
+      "davanti": 0,
+      "foglio": [
+        0.42578125,
+        0.5166015625,
+        0.1962890625,
+        0.193359375
+      ],
+      "largo": 41.875,
+      "alto": 41.25,
+      "aria": 7.083333333333334
+    },
+    "edera": {
+      "base": 118,
+      "davanti": 0,
+      "foglio": [
+        0.6220703125,
+        0.5166015625,
+        0.27734375,
+        0.478515625
+      ],
+      "largo": 59.16666666666667,
+      "alto": 102.08333333333334,
+      "aria": 7.083333333333334
+    }
+  }
+}
