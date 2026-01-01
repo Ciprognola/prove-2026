@@ -1,0 +1,322 @@
+---
+// The details panel of "Vedi" (0.3-T7, D46, D51), shared since 0.6-T8 by "I
+// miei quadri" and the white wall (D108): title, details, the story, ♡, the
+// cart. The page's dialog around it carries the texts (etichettePannello() in
+// quadri-testi.ts) and says where it goes; quadro-pannello-client.mjs fills it.
+import { t } from '../lib/strings';
+---
+
+<div class="quadro-zoom__panel" data-zoom-panel>
+  <h2 class="quadro-zoom__titolo" data-zoom-titolo tabindex="-1"></h2>
+  <p class="quadro-zoom__meta" data-zoom-meta></p>
+  <div class="quadro-zoom__storia" data-zoom-storia-wrap>
+    <div role="tablist" class="quadro-zoom__tabs">
+      <button type="button" role="tab" id="quadro-zoom-tab-storia" aria-selected="true" aria-controls="quadro-zoom-storia">
+        {t('quadro.storia')}
+      </button>
+    </div>
+    <div role="tabpanel" id="quadro-zoom-storia" aria-labelledby="quadro-zoom-tab-storia" class="quadro-zoom__testo" data-zoom-storia></div>
+  </div>
+  {/* 0.9-T2 (D242): Marina signs her story; the signature opens her diary. Her name in text until there is a photo of it. */}
+  <a class="quadro-zoom__firma" href="/diario" data-diario data-zoom-firma>
+    <span class="quadro-zoom__nome">
+      {t('ingressi_diario.firma')}
+      <svg viewBox="0 0 120 10" aria-hidden="true" focusable="false" preserveAspectRatio="none"><path d="M2 7C30 1 58 9 118 3" /></svg>
+    </span>
+    <span class="quadro-zoom__invito">{t('ingressi_diario.firma_invito')}</span>
+  </a>
+  <div class="quadro-zoom__azioni">
+    <div class="quadro-zoom__cuore">
+      <button type="button" class="quadro-zoom__piace" data-zoom-piace aria-pressed="false" aria-label={t('quadro.mi_piace')} aria-describedby="quadro-zoom-cuori">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+          <path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.6 3.9 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.3 0 5.6 3.1 4.4 6.6-1.7 4.8-9.2 9.4-9.2 9.4z" />
+        </svg>
+      </button>
+      {/* D306 (0.8-T4): how many ♡ the painting has, filled by cuori-client.mjs; nothing at zero. */}
+      <span class="quadro-zoom__cuori" data-zoom-cuori hidden>
+        <span aria-hidden="true" data-cuori-cifra></span>
+        <span class="quadro-zoom__parole" id="quadro-zoom-cuori" data-cuori-parole></span>
+      </span>
+    </div>
+    <div class="quadro-zoom__vendita" data-zoom-vendita>
+      <span class="quadro-zoom__prezzo" data-zoom-prezzo></span>
+      <button type="button" class="quadro-zoom__carrello" data-zoom-carrello aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 4h2.5l2.2 10.2a1 1 0 0 0 1 .8h8.6a1 1 0 0 0 1-.76L20 8H6.2" /><circle cx="9.5" cy="19" r="1.4" /><circle cx="17" cy="19" r="1.4" /></svg>
+        <span data-carrello-parole></span>
+      </button>
+      <span class="quadro-zoom__stato" data-zoom-stato></span>
+    </div>
+  </div>
+  <p class="quadro-zoom__spiega" data-zoom-spiega hidden></p>
+  {/* D297 (0.7-T13): the waiting list of a reserved painting; signed in, the email is not asked. */}
+  <form class="quadro-zoom__avviso" data-zoom-avviso novalidate hidden>
+    <label for="quadro-zoom-avviso-email" data-avviso-campo>{t('riservato.email')}</label>
+    <input id="quadro-zoom-avviso-email" name="email" type="email" autocomplete="email" maxlength="254" aria-describedby="quadro-zoom-avviso-esito" data-avviso-campo />
+    <button type="submit" class="quadro-zoom__carrello">{t('riservato.avvisami')}</button>
+    <p class="quadro-zoom__spiega" data-avviso-nota></p>
+  </form>
+  <p class="quadro-zoom__esito" id="quadro-zoom-avviso-esito" data-avviso-esito role="status" tabindex="-1"></p>
+  <button type="button" class="quadro-zoom__chiudi" data-zoom-chiudi>{t('quadro.chiudi')}</button>
+</div>
+
+<style>
+  .quadro-zoom__panel {
+    position: absolute;
+    box-sizing: border-box;
+    overflow-y: auto;
+    padding: var(--space-4);
+    border-radius: 0.6rem;
+    background: color-mix(in srgb, var(--color-paper) 94%, transparent);
+    box-shadow: 0 10px 30px rgba(40, 22, 10, 0.25);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .quadro-zoom__titolo {
+    margin: 0;
+    font-size: 1.35rem;
+    line-height: 1.25;
+    outline: none;
+  }
+
+  .quadro-zoom__meta {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+
+  .quadro-zoom__meta:empty {
+    display: none;
+  }
+
+  .quadro-zoom__tabs {
+    display: flex;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .quadro-zoom__tabs [role='tab'] {
+    border: 0;
+    border-bottom: 3px solid var(--color-accent);
+    background: none;
+    padding: 0.35rem 0.1rem;
+    font: inherit;
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  .quadro-zoom__testo :global(p) {
+    margin: 0.6rem 0 0;
+  }
+
+  .quadro-zoom__firma {
+    align-self: flex-end;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    min-height: 44px;
+    color: var(--color-ink);
+    text-decoration: none;
+  }
+
+  .quadro-zoom__nome {
+    position: relative;
+    padding: 0 0.4rem 0.3rem;
+    font-family: var(--font-serif);
+    font-size: 1.3rem;
+    font-style: italic;
+    line-height: 1.2;
+    transform: rotate(-3deg);
+  }
+
+  .quadro-zoom__nome svg {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 0.45rem;
+    fill: none;
+    stroke: var(--color-accent);
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+
+  .quadro-zoom__invito {
+    font-size: 0.875rem;
+    text-decoration: underline;
+    color: var(--color-text-muted);
+  }
+
+  .quadro-zoom__firma:hover .quadro-zoom__invito {
+    color: var(--color-ink);
+  }
+
+  .quadro-zoom__azioni {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  .quadro-zoom__cuore {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .quadro-zoom__cuori {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .quadro-zoom__cuori[hidden] {
+    display: none;
+  }
+
+  .quadro-zoom__parole {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .quadro-zoom__piace {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border: 2px solid var(--color-ink);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-ink);
+    cursor: pointer;
+  }
+
+  .quadro-zoom__piace svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+  }
+
+  .quadro-zoom__piace[aria-pressed='true'] svg {
+    fill: var(--color-accent);
+    stroke: var(--color-accent);
+  }
+
+  .quadro-zoom__vendita {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .quadro-zoom__vendita[hidden],
+  .quadro-zoom__vendita [hidden] {
+    display: none;
+  }
+
+  .quadro-zoom__prezzo {
+    font-weight: 600;
+    font-size: 1.1rem;
+  }
+
+  .quadro-zoom__carrello,
+  .quadro-zoom__chiudi {
+    min-height: 44px;
+    padding: 0 1.1rem;
+    border-radius: 999px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .quadro-zoom__carrello {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 0;
+    background: var(--color-ink);
+    color: var(--color-paper);
+  }
+
+  .quadro-zoom__carrello[aria-pressed='true'] {
+    background: var(--color-leaf);
+  }
+
+  .quadro-zoom__spiega {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+  .quadro-zoom__spiega[hidden] {
+    display: none;
+  }
+
+  .quadro-zoom__avviso {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+  }
+  .quadro-zoom__avviso[hidden],
+  .quadro-zoom__avviso [hidden],
+  .quadro-zoom__esito:empty {
+    display: none;
+  }
+  .quadro-zoom__avviso label {
+    font-weight: 600;
+  }
+  .quadro-zoom__avviso input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    padding: var(--space-2);
+    border: 1px solid var(--color-wood);
+    border-radius: 0.25rem;
+    background: var(--color-paper);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 1rem;
+  }
+  .quadro-zoom__avviso [data-avviso-nota] {
+    overflow-wrap: anywhere;
+  }
+  .quadro-zoom__esito {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  .quadro-zoom__stato {
+    padding: 0.3rem 0.8rem;
+    border-radius: 999px;
+    border: 2px solid var(--color-ink);
+    font-weight: 600;
+  }
+
+  .quadro-zoom__carrello[hidden] {
+    display: none;
+  }
+
+  .quadro-zoom__carrello svg {
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .quadro-zoom__chiudi {
+    align-self: flex-start;
+    border: 2px solid var(--color-ink);
+    background: transparent;
+    color: var(--color-ink);
+  }
+
+  .quadro-zoom__panel :is(button, a):focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 3px;
+  }
+</style>

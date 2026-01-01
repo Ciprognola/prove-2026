@@ -1,0 +1,136 @@
+---
+// The legal page (0.9-T6): who runs the site, what it stores, why and until when,
+// what stays on the visitor's device, how a sale works, and the credits (D166).
+// "[Da completare: …]" in the copy waits for the PO. What the site stores is
+// written where it is decided: ADR-014 to ADR-018.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { t } from '../lib/strings';
+
+const EMAIL = 'info@marinaesempio.com';
+/** Each has what is stored, why and until when. `indirizzo` is linked from the request page. */
+const RACCOLTE = ['messaggi', 'richieste', 'dimmi', 'account', 'indirizzo', 'newsletter', 'avvisami', 'cuori', 'sconti'];
+const SEZIONI = ['chi', 'raccolte', 'dispositivo', 'servizi', 'diritti', 'acquisto', 'immagini', 'crediti'];
+const SERVIZI = [
+  { nome: 'Cloudflare', chiave: 'cloudflare', url: 'https://www.cloudflare.com/privacypolicy/' },
+  { nome: 'Supabase', chiave: 'supabase', url: 'https://supabase.com/privacy' },
+  { nome: 'Resend', chiave: 'resend', url: 'https://resend.com/legal/privacy-policy' },
+];
+const nuovaScheda = { target: '_blank', rel: 'noopener' };
+---
+
+<BaseLayout title={t('note.titolo')}>
+  <div class="note">
+    <h1>{t('note.titolo')}</h1>
+    <p>{t('note.intro')}</p>
+
+    <h2>{t('note.breve.titolo')}</h2>
+    <ul>
+      {[1, 2, 3, 4].map((n) => <li>{t(`note.breve.${n}`)}</li>)}
+    </ul>
+
+    <nav aria-label={t('note.indice')}>
+      <h2>{t('note.indice')}</h2>
+      <ul class="note__indice">
+        {SEZIONI.map((s) => <li><a href={`#${s}`}>{t(`note.${s}.titolo`)}</a></li>)}
+      </ul>
+    </nav>
+
+    <h2 id="chi">{t('note.chi.titolo')}</h2>
+    <p>{t('note.chi.testo')}</p>
+    <p>{t('note.chi.dati')}</p>
+    <p>{t('note.chi.scrivimi')} <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.</p>
+
+    <h2 id="raccolte">{t('note.raccolte.titolo')}</h2>
+    <p>{t('note.raccolte.chi')}</p>
+    {
+      RACCOLTE.map((r) => (
+        <section aria-labelledby={r}>
+          <h3 id={r}>{t(`note.${r}.titolo`)}</h3>
+          <p>{t(`note.${r}.cosa`)}</p>
+          <p><strong>{t('note.raccolte.perche')}:</strong> {t(`note.${r}.perche`)}</p>
+          <p><strong>{t('note.raccolte.quanto')}:</strong> {t(`note.${r}.quanto`)}</p>
+        </section>
+      ))
+    }
+    <h3 id="visite">{t('note.visite.titolo')}</h3>
+    <p>{t('note.visite')}</p>
+    <h3 id="sicurezza">{t('note.sicurezza.titolo')}</h3>
+    <p>{t('note.sicurezza.testo')}</p>
+
+    <h2 id="dispositivo">{t('note.dispositivo.titolo')}</h2>
+    <p>{t('note.dispositivo.intro')}</p>
+    <ul>
+      {[1, 2, 3, 4, 5, 6].map((n) => <li>{t(`note.dispositivo.${n}`)}</li>)}
+    </ul>
+    <p>{t('note.dispositivo.togli')}</p>
+
+    <h2 id="servizi">{t('note.servizi.titolo')}</h2>
+    <p>{t('note.servizi.intro')}</p>
+    <ul>
+      {SERVIZI.map(({ nome, chiave, url }) => <li><a href={url} {...nuovaScheda}>{nome}</a> {t(`note.servizi.${chiave}`)}</li>)}
+      <li>{t('note.servizi.posta')}</li>
+    </ul>
+    <p>{t('note.servizi.corriere')}</p>
+    <p>{t('note.servizi.fuori')}</p>
+
+    <h2 id="diritti">{t('note.diritti.titolo')}</h2>
+    <p>{t('note.diritti.testo')}</p>
+    <p>{t('note.diritti.garante')} <a href="https://www.garanteprivacy.it/" {...nuovaScheda}>garanteprivacy.it</a>.</p>
+
+    <h2 id="acquisto">{t('note.acquisto.titolo')}</h2>
+    {['come', 'spedizione', 'recesso', 'diritti'].map((c) => <p>{t(`note.acquisto.${c}`)}</p>)}
+
+    <h2 id="immagini">{t('note.immagini.titolo')}</h2>
+    <p>{t('note.immagini.testo')}</p>
+
+    <h2 id="crediti">{t('note.crediti.titolo')}</h2>
+    <h3>{t('note.dati.titolo')}</h3>
+    <ul>
+      <li>
+        <a href="https://www.geonames.org/" {...nuovaScheda}>{t('note.dati.cap')}</a>{' '}
+        (<a href="https://creativecommons.org/licenses/by/4.0/" {...nuovaScheda}>CC BY 4.0</a>)
+      </li>
+      <li>
+        <a href="https://github.com/openpolis/geojson-italy" {...nuovaScheda}>{t('note.dati.confini')}</a>{' '}
+        (<a href="https://creativecommons.org/licenses/by/4.0/" {...nuovaScheda}>CC BY 4.0</a>)
+      </li>
+    </ul>
+    <h3>{t('note.software.titolo')}</h3>
+    <ul>
+      <li>
+        {t('note.software.heic')}{' '}
+        <a href="/vendor/libheif/LICENSE-libheif-js.txt">{t('note.software.licenza')}</a>{' '}
+        ·{' '}
+        <a href="https://github.com/catdad-experiments/libheif-js" {...nuovaScheda}>{t('note.software.sorgente')}</a>
+      </li>
+    </ul>
+    <p>{t('note.aggiornata')}</p>
+  </div>
+</BaseLayout>
+
+<style>
+  .note {
+    max-width: 42rem;
+    margin: 0 auto;
+    padding: var(--space-4, 1.5rem) var(--space-3, 1rem);
+    overflow-wrap: break-word;
+  }
+  .note h2 {
+    margin-top: 2rem;
+  }
+  .note h3 {
+    margin-top: 1.5rem;
+  }
+  .note__indice a {
+    display: inline-block;
+    padding: 0.25rem 0;
+  }
+  .note a {
+    color: var(--color-wood);
+    text-decoration: underline;
+  }
+  .note a:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+</style>
