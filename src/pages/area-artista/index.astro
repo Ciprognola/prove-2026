@@ -1,0 +1,435 @@
+---
+// The artist area's home (0.8-T11, D347, D348), one for each role. Marina: the
+// things she does, with how many people wait for each, and how her paintings are
+// going. The gestore: visits and advertising; what Marina does is in the tabs.
+// inizio-client.mjs fills it. The paintings written here are published ones.
+import '../../styles/area-visite.css';
+import { getCollection } from 'astro:content';
+import AreaArtistaLayout from '../../layouts/AreaArtistaLayout.astro';
+import { ICONE } from '../../lib/area-icone';
+import { miniatureQuadri } from '../../lib/miniature-quadri';
+import { getSiteMode } from '../../lib/site-mode';
+import { t, tPrefisso } from '../../lib/strings';
+
+const quadri = getSiteMode() === 'coming-soon' ? [] : (await getCollection('quadri')).filter((q) => q.data.pubblicato);
+const dati = {
+  testi: { ...tPrefisso('area.inizio.'), ...tPrefisso('area.visite.') },
+  miniature: await miniatureQuadri(quadri),
+  titoli: Object.fromEntries(quadri.map((q) => [q.data.slug, q.data.titolo])),
+  vendite: Object.fromEntries(quadri.filter((q) => q.data.in_vendita).map((q) => [q.data.slug, q.data.stato])),
+};
+
+/** `gruppo`: how many people wait for it is read from the inbox. */
+const AZIONI = [
+  { id: 'rispondi', icona: 'posta', href: '/area-artista/posta', gruppo: true },
+  { id: 'pagamenti', icona: 'pagamenti', href: '/area-artista/posta', gruppo: true },
+  { id: 'consegne', icona: 'consegne', href: '/area-artista/posta', gruppo: true },
+  { id: 'quadro', icona: 'aggiungi', href: '/area-artista/quadri#aggiungi' },
+  { id: 'newsletter', icona: 'newsletter', href: '/area-artista/newsletter#nuova' },
+  { id: 'prezzi', icona: 'dimmi', href: '/area-artista/dimmi' },
+];
+const STATI = ['disponibile', 'riservato', 'venduto'];
+---
+
+<AreaArtistaLayout titolo={t('area.titolo')} saluto={t('area.saluto')}>
+  <div class="inizio" data-inizio={JSON.stringify(dati)}>
+    <div class="inizio__vista" data-area-ruoli="artista" hidden>
+      <section aria-labelledby="inizio-azioni">
+        <h2 id="inizio-azioni">{t('area.inizio.azioni')}</h2>
+        <div class="inizio__errore" role="alert" data-inizio-errore hidden>
+          <p>{t('area.inizio.errore')}</p>
+          <button type="button" class="inizio__link" data-inizio-riprova>{t('area.riprova')}</button>
+        </div>
+        <ul class="inizio__azioni">
+          {AZIONI.map(({ id, icona, href, gruppo }) => (
+            <li>
+              <a href={href} data-inizio-azione={id}>
+                <span class="inizio__testa">
+                  <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false"><path d={ICONE[icona]} /></svg>
+                  {gruppo && <span class="inizio__quanti" aria-hidden="true" data-inizio-quanti={id}></span>}
+                </span>
+                <strong>{t(`area.inizio.${id}`)}</strong>
+                {gruppo && <span class="inizio__stato" data-inizio-stato={id}>{t('area.inizio.carico')}</span>}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section class="inizio__scheda" aria-labelledby="inizio-vendite">
+        <h2 id="inizio-vendite">{t('area.inizio.vendite')}</h2>
+        <dl class="inizio__trio">
+          {STATI.map((s) => (
+            <div>
+              <dt>{t(`area.inizio.vendite.${s}`)}</dt>
+              <dd data-inizio-vendite={s}></dd>
+            </div>
+          ))}
+        </dl>
+        <div data-inizio-amati hidden>
+          <h3>{t('area.inizio.amati')}</h3>
+          <ol class="inizio__amati" data-inizio-amati-lista></ol>
+        </div>
+      </section>
+
+      <dialog class="inizio__foglio" data-inizio-foglio aria-labelledby="inizio-foglio">
+        <div>
+          <h2 id="inizio-foglio" data-inizio-foglio-titolo></h2>
+          <ul data-inizio-foglio-lista></ul>
+          <button type="button" class="inizio__link" data-inizio-chiudi>{t('area.inizio.chiudi')}</button>
+        </div>
+      </dialog>
+    </div>
+
+    <div class="inizio__vista visite" data-area-ruoli="gestore" hidden>
+      <form class="visite__periodo" data-inizio-numeri>
+        <fieldset>
+          <legend>{t('area.visite.periodo')}</legend>
+          {['7', '30'].map((g) => (
+            <label>
+              <input type="radio" name="giorni" value={g} checked={g === '30'} />
+              <span>{t(`area.inizio.giorni.${g}`)}</span>
+            </label>
+          ))}
+        </fieldset>
+      </form>
+      <div class="inizio__errore" role="alert" data-inizio-visite-errore hidden>
+        <p>{t('area.visite.errore')}</p>
+        <button type="button" class="inizio__link" data-inizio-riprova>{t('area.riprova')}</button>
+      </div>
+
+      <div class="visite__dati" data-inizio-visite-dati hidden>
+        <section class="visite__scheda visite__scheda--prima" aria-labelledby="inizio-visite">
+          <h2 id="inizio-visite">{t('area.visite.visite.titolo')}</h2>
+          <p class="visite__numero" data-inizio-totale="visite"></p>
+          <p class="visite__confronto" data-inizio-confronto="visite"></p>
+          <div class="visite__grafico" data-inizio-grafico aria-hidden="true"></div>
+          <a class="visite__link" href="/area-artista/visite">{t('area.inizio.visite.apri')}</a>
+        </section>
+
+        <section class="visite__scheda inizio__pubblicita" aria-labelledby="inizio-pubblicita">
+          <h2 id="inizio-pubblicita">{t('area.inizio.pubblicita')}</h2>
+          <dl class="inizio__trio" data-inizio-pubblicita hidden>
+            <div>
+              <dt>{t('area.inizio.pubblicita.visite')}</dt>
+              <dd data-inizio-pubblicita-visite></dd>
+              <dd class="visite__nota" data-inizio-pubblicita-parte></dd>
+            </div>
+            <div>
+              <dt>{t('area.inizio.pubblicita.richieste')}</dt>
+              <dd data-inizio-pubblicita-richieste></dd>
+            </div>
+          </dl>
+          <ol class="visite__elenco" data-inizio-elenco="campagne"></ol>
+          <p class="visite__vuoto" data-inizio-vuoto="campagne" hidden>{t('area.visite.campagne.vuoto')}</p>
+          <a class="inizio__pulsante" href="/area-artista/visite#crea">{t('area.visite.campagne.crea')}</a>
+        </section>
+
+        <section class="visite__scheda" aria-labelledby="inizio-inviate">
+          <h2 id="inizio-inviate">{t('area.visite.inviate.titolo')}</h2>
+          <p class="visite__numero" data-inizio-totale="inviate"></p>
+          <p class="visite__confronto" data-inizio-confronto="inviate"></p>
+          <a class="visite__link" href="/area-artista/posta">{t('area.visite.inviate.apri')}</a>
+        </section>
+
+        <section class="visite__scheda" aria-labelledby="inizio-provenienze">
+          <h2 id="inizio-provenienze">{t('area.visite.provenienze.titolo')}</h2>
+          <ol class="visite__elenco" data-inizio-elenco="provenienze"></ol>
+          <p class="visite__vuoto" data-inizio-vuoto="provenienze" hidden>{t('area.visite.provenienze.vuoto')}</p>
+        </section>
+
+        <section class="visite__scheda" aria-labelledby="inizio-quadri">
+          <h2 id="inizio-quadri">{t('area.visite.quadri.titolo')}</h2>
+          <ol class="visite__elenco" data-inizio-elenco="quadri"></ol>
+          <p class="visite__vuoto" data-inizio-vuoto="quadri" hidden>{t('area.visite.quadri.vuoto')}</p>
+        </section>
+      </div>
+    </div>
+  </div>
+</AreaArtistaLayout>
+
+<script>
+  import { initInizio } from '../../lib/inizio-client.mjs';
+
+  initInizio();
+</script>
+
+<style is:global>
+  /* Global: part of it is built by the client. */
+  .inizio :is(h2, h3, p, ul, ol, dl, dd) {
+    margin: 0;
+  }
+
+  .inizio :is(ul, ol) {
+    padding: 0;
+    list-style: none;
+  }
+
+  .inizio [hidden] {
+    display: none !important;
+  }
+
+  .inizio h2 {
+    font-size: 1.25rem;
+  }
+
+  .inizio__vista:not(.visite) {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .inizio .visite__dati {
+    margin-top: var(--space-3);
+  }
+
+  .inizio .visite__grafico {
+    grid-template-rows: 8rem auto;
+  }
+
+  /* ---- What she can do: one tile each ---- */
+  .inizio__azioni {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+    margin-top: var(--space-3) !important;
+  }
+
+  .inizio__azioni a {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    height: 100%;
+    min-height: 8rem;
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: 0.75rem;
+    background: var(--area-scheda);
+    color: var(--color-text);
+    text-decoration: none;
+  }
+
+  .inizio__azioni a:hover {
+    border-color: var(--color-wood);
+  }
+
+  /* Someone waits: the tile stands out, and says it in words too. */
+  .inizio__azioni a[data-aspetta] {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--color-surface) 60%, var(--color-paper));
+  }
+
+  .inizio__testa {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 2.25rem;
+    margin-bottom: auto;
+  }
+
+  .inizio__testa svg {
+    fill: none;
+    stroke: var(--color-accent);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .inizio__quanti:not(:empty) {
+    display: grid;
+    place-items: center;
+    min-width: 2.25rem;
+    height: 2.25rem;
+    padding: 0 0.5rem;
+    border-radius: 999px;
+    background: var(--color-accent);
+    color: var(--color-paper);
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+
+  .inizio__azioni strong {
+    margin-top: var(--space-2);
+    font-size: 1.0625rem;
+    line-height: 1.25;
+  }
+
+  .inizio__stato {
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+    line-height: 1.3;
+  }
+
+  /* ---- How it is going ---- */
+  .inizio__scheda {
+    min-width: 0;
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: 0.75rem;
+    background: var(--area-scheda);
+  }
+
+  .inizio__trio {
+    display: flex;
+    gap: var(--space-3);
+    margin-top: var(--space-3) !important;
+  }
+
+  .inizio__trio > div {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .inizio__trio dt {
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+  }
+
+  .inizio__trio dd:not(.visite__nota) {
+    font-size: 2rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .inizio h3 {
+    margin-top: var(--space-4);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  .inizio__amati li {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+    gap: var(--space-3);
+    align-items: center;
+    margin-top: var(--space-2);
+  }
+
+  .inizio__amati img {
+    width: 56px;
+    height: 56px;
+    border-radius: 0.25rem;
+    object-fit: cover;
+  }
+
+  .inizio__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-wood);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .inizio__errore {
+    margin-top: var(--space-2);
+  }
+
+  .inizio__pulsante {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    margin-top: var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    border-radius: 0.5rem;
+    background: var(--color-accent);
+    color: var(--color-paper);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  /* ---- Who it is about: from the bottom on a phone, in the middle elsewhere ---- */
+  .inizio__foglio {
+    width: 100%;
+    max-width: 100%;
+    max-height: 80svh;
+    margin: auto 0 0;
+    padding: 0;
+    border: 0;
+    border-radius: 1rem 1rem 0 0;
+    background: var(--color-paper);
+    color: var(--color-text);
+  }
+
+  .inizio__foglio::backdrop {
+    background: rgb(43 27 18 / 45%);
+  }
+
+  .inizio__foglio > div {
+    padding: var(--space-4) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom));
+  }
+
+  .inizio__foglio li {
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .inizio__foglio li a {
+    display: grid;
+    gap: 2px;
+    padding: var(--space-3) 0;
+    color: var(--color-text);
+    text-decoration: none;
+  }
+
+  .inizio__foglio li a:hover strong {
+    text-decoration: underline;
+  }
+
+  .inizio__foglio strong {
+    font-size: 1.125rem;
+  }
+
+  .inizio__foglio span {
+    color: var(--color-accent);
+    font-weight: 600;
+  }
+
+  .inizio__foglio small {
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @media (min-width: 48rem) {
+    .inizio__vista:not(.visite) {
+      grid-template-columns: minmax(0, 2fr) minmax(17rem, 1fr);
+      align-items: start;
+    }
+
+    .inizio__azioni {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .inizio__azioni a {
+      min-height: 10rem;
+    }
+
+    .inizio__scheda {
+      padding: var(--space-4);
+    }
+
+    .inizio .visite__scheda.inizio__pubblicita ~ .visite__scheda {
+      grid-column: span 2;
+    }
+
+    .inizio__foglio {
+      width: min(30rem, 90vw);
+      margin: auto;
+      border-radius: 1rem;
+    }
+
+    .inizio__foglio > div {
+      padding: var(--space-4);
+    }
+  }
+</style>
