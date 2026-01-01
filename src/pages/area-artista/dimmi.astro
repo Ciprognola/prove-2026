@@ -1,0 +1,526 @@
+---
+// The "Dimmi il tuo quadro" settings (0.7-T5, D270): what Marina offers, the
+// canvases and the prices. The form is written here without values; they come
+// from /api/artista/dimmi once the role is confirmed.
+import AreaArtistaLayout from '../../layouts/AreaArtistaLayout.astro';
+import { FORME, MISURE, NOME_MAX } from '../../lib/editor-dimmi.mjs';
+import { ASPETTI, ID_RISERVATI } from '../../lib/tecniche-altre.mjs';
+import { t, tPrefisso } from '../../lib/strings';
+
+const testi = { ...tPrefisso('area.dimmi.'), ...tPrefisso('area.pubblica.') };
+const nomeAspetto = (id: string) => (id === 'tempera' ? t('area.dimmi.altre.tempera') : t(`dimmi.tecnica.${id}`));
+const latiDi = (forma: string) =>
+  forma === 'tondo' ? [{ lato: 'larghezzaCm', testo: t('area.dimmi.diametro') }] : [{ lato: 'larghezzaCm', testo: t('area.dimmi.larghezza') }, { lato: 'altezzaCm', testo: t('area.dimmi.altezza') }];
+const idDi = (nome: string) => `dimmi-${nome.replaceAll('.', '-')}`;
+---
+
+<AreaArtistaLayout titolo={t('area.dimmi.titolo')}>
+  <div class="dimmi" data-dimmi>
+    <p class="nota">{t('area.dimmi.intro')}</p>
+    <p data-attesa role="status">{t('area.dimmi.attendi')}</p>
+    <div data-non-letto hidden>
+      <p role="alert">{t('area.dimmi.non_letto')}</p>
+      <button type="button" class="pulsante" data-riprova>{t('area.riprova')}</button>
+    </div>
+
+    <form data-modulo novalidate hidden>
+      <details class="ultime" data-ultime hidden>
+        <summary><span class="sezione__nome">{t('area.dimmi.ultime')}</span></summary>
+        <ul data-modifiche></ul>
+      </details>
+
+      <details class="sezione">
+        <summary>
+          <h2>{t('area.dimmi.tele.titolo')}</h2>
+          <span data-riassunto="tele"></span>
+        </summary>
+        <div class="sezione__dentro">
+          <p>{t('area.dimmi.tele.testo')}</p>
+          <p class="errore" data-errore="tele" tabindex="-1"></p>
+          <div class="forme">
+            {FORME.map((forma) => (
+              <fieldset>
+                <legend>{t(`dimmi.forma.${forma}`)}</legend>
+                {MISURE.map((misura) => {
+                  const nome = `tele.${forma}.${misura}`;
+                  return (
+                    <div class="riga" data-riga role="group" aria-label={`${t(`dimmi.forma.${forma}`)}, ${t(`dimmi.misura.${misura}`)}`}>
+                      <label class="spunta">
+                        <input type="checkbox" data-campo={`${nome}.offerta`} data-offerta />
+                        <span>{t(`dimmi.misura.${misura}`)}</span>
+                      </label>
+                      <div class="numeri">
+                        {[...latiDi(forma), { lato: 'base', testo: t('area.dimmi.prezzo') }].map(({ lato, testo }) => (
+                          <div class="campo">
+                            <label for={idDi(`${nome}.${lato}`)}>{testo}</label>
+                            <input id={idDi(`${nome}.${lato}`)} type="text" inputmode="numeric" autocomplete="off" maxlength="12" data-campo={`${nome}.${lato}`} data-numero aria-describedby={idDi(`${nome}.${lato}.errore`)} />
+                          </div>
+                        ))}
+                      </div>
+                      {[...latiDi(forma), { lato: 'base' }].map(({ lato }) => (
+                        <p class="errore" id={idDi(`${nome}.${lato}.errore`)} data-errore={`${nome}.${lato}`} />
+                      ))}
+                      <p class="nota" data-sotto-minimo={nome} hidden />
+                    </div>
+                  );
+                })}
+              </fieldset>
+            ))}
+          </div>
+        </div>
+      </details>
+
+      <details class="sezione">
+        <summary>
+          <h2>{t('area.dimmi.tecniche.titolo')}</h2>
+          <span data-riassunto="tecniche"></span>
+        </summary>
+        <div class="sezione__dentro">
+          <p>{t('area.dimmi.tecniche.testo')}</p>
+          <p class="errore" data-errore="tecniche" tabindex="-1"></p>
+          <div class="tecniche">
+            {ID_RISERVATI.map((id) => (
+              <div class="riga" data-riga role="group" aria-label={t(`dimmi.tecnica.${id}`)}>
+                <label class="spunta">
+                  <input type="checkbox" data-campo={`tecniche.${id}.offerta`} data-offerta />
+                  <span>{t(`dimmi.tecnica.${id}`)}</span>
+                </label>
+                {id === 'decidi' ? (
+                  <p class="nota">{t('area.dimmi.decidi')}</p>
+                ) : (
+                  <>
+                    <div class="numeri">
+                      <div class="campo">
+                        <label for={idDi(`tecniche.${id}`)}>{t('area.dimmi.supplemento')}</label>
+                        <input id={idDi(`tecniche.${id}`)} type="text" inputmode="numeric" autocomplete="off" maxlength="12" data-campo={`tecniche.${id}.supplemento`} data-numero aria-describedby={idDi(`tecniche.${id}.errore`)} />
+                      </div>
+                    </div>
+                    <p class="errore" id={idDi(`tecniche.${id}.errore`)} data-errore={`tecniche.${id}.supplemento`} />
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      </details>
+
+      <details class="sezione">
+        <summary>
+          <h2>{t('area.dimmi.altre.titolo')}</h2>
+          <span data-riassunto="altre"></span>
+        </summary>
+        <div class="sezione__dentro">
+          <p>{t('area.dimmi.altre.testo')}</p>
+          <div class="campo campo--solo">
+            <label for="dimmi-altra">{t('area.dimmi.altre.supplemento')}</label>
+            <input id="dimmi-altra" type="text" inputmode="numeric" autocomplete="off" maxlength="12" data-campo="altra" aria-describedby="dimmi-altra-errore" />
+            <p class="errore" id="dimmi-altra-errore" data-errore="altra"></p>
+          </div>
+          <div class="altre__testa">
+            <button type="button" class="link" data-tutte>{t('area.dimmi.altre.tutte')}</button>
+            <button type="button" class="link" data-nessuna>{t('area.dimmi.altre.nessuna')}</button>
+          </div>
+          <p class="errore" data-errore="altre" tabindex="-1"></p>
+          <ul class="altre" data-altre></ul>
+          <button type="button" class="pulsante pulsante--secondario" data-aggiungi>{t('area.dimmi.altre.aggiungi')}</button>
+        </div>
+      </details>
+
+      <details class="sezione">
+        <summary>
+          <h2>{t('area.dimmi.generali.titolo')}</h2>
+          <span data-riassunto="generali"></span>
+        </summary>
+        <div class="sezione__dentro">
+          <div class="campo campo--solo">
+            <label for="dimmi-minimo">{t('area.dimmi.minimo')}</label>
+            <input id="dimmi-minimo" type="text" inputmode="numeric" autocomplete="off" maxlength="12" data-campo="minimo" aria-describedby="dimmi-minimo-errore dimmi-minimo-aiuto" />
+            <p class="errore" id="dimmi-minimo-errore" data-errore="minimo"></p>
+            <p class="nota" id="dimmi-minimo-aiuto">{t('area.dimmi.minimo_aiuto')}</p>
+          </div>
+          <label class="spunta">
+            <input type="checkbox" data-campo="provvisorio" aria-describedby="dimmi-provvisorio-aiuto" />
+            <span>{t('area.dimmi.provvisorio')}</span>
+          </label>
+          <p class="nota" id="dimmi-provvisorio-aiuto">{t('area.dimmi.provvisorio_aiuto')}</p>
+        </div>
+      </details>
+
+      <div class="barra">
+        <p class="barra__messaggio" data-messaggio role="status" tabindex="-1"></p>
+        <div class="barra__pulsanti">
+          <button type="submit" class="pulsante">{t('area.dimmi.salva')}</button>
+          <button type="button" class="link" data-annulla hidden>{t('area.dimmi.annulla')}</button>
+          <button type="button" class="link" data-ricarica hidden>{t('area.dimmi.ricarica')}</button>
+        </div>
+      </div>
+    </form>
+
+    <template data-altra-modello>
+      <li class="altra">
+        <label class="spunta">
+          <input type="checkbox" data-parte="offerta" />
+          <span data-nome-mostrato></span>
+        </label>
+        <details>
+          <summary>{t('area.dimmi.altre.cambia')}</summary>
+          <div class="altra__campi">
+            <div class="campo">
+              <label data-per="nome">{t('area.dimmi.altre.nome')}</label>
+              <input type="text" autocomplete="off" maxlength={NOME_MAX} data-id="nome" data-parte="nome" />
+              <p class="errore" data-id="errore" data-errore-nome></p>
+              <p class="nota" data-id="aiuto" data-aiuto-nome>{t('area.dimmi.altre.nome_aiuto')}</p>
+            </div>
+            <div class="campo">
+              <label data-per="aspetto">{t('area.dimmi.altre.aspetto')}</label>
+              <select data-id="aspetto" data-parte="aspetto">
+                {ASPETTI.map((id) => <option value={id}>{nomeAspetto(id)}</option>)}
+              </select>
+            </div>
+            <div class="campo">
+              <label data-per="tono">{t('area.dimmi.altre.colori')}</label>
+              <select data-id="tono" data-parte="tono">
+                <option value="">{t('area.dimmi.altre.tono.nessuno')}</option>
+                <option value="grigio">{t('area.dimmi.altre.tono.grigio')}</option>
+                <option value="seppia">{t('area.dimmi.altre.tono.seppia')}</option>
+              </select>
+            </div>
+            <button type="button" class="link" data-togli>{t('area.dimmi.altre.togli')}</button>
+          </div>
+        </details>
+      </li>
+    </template>
+  </div>
+</AreaArtistaLayout>
+
+<script type="application/json" id="area-dimmi-testi" set:html={JSON.stringify(testi)} />
+
+<script>
+  import { initEditorDimmi } from '../../lib/editor-dimmi-client.mjs';
+
+  initEditorDimmi();
+</script>
+
+<style is:global>
+  /* Global: the rows of the other methods are cloned by the script. Everything is under .dimmi. */
+  .dimmi [hidden] {
+    display: none !important;
+  }
+
+  .dimmi details:is(.sezione, .ultime) {
+    margin-top: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: 0.75rem;
+    background: var(--area-scheda);
+  }
+
+  .dimmi :is(.sezione, .ultime) > summary {
+    position: relative;
+    display: block;
+    padding: var(--space-3) calc(var(--space-3) + 2rem) var(--space-3) var(--space-3);
+    border-radius: 0.75rem;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .dimmi :is(.sezione, .ultime) > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .dimmi :is(.sezione, .ultime) > summary::after {
+    content: '';
+    position: absolute;
+    top: calc(50% - 0.375rem);
+    right: calc(var(--space-3) + 0.25rem);
+    width: 0.625rem;
+    height: 0.625rem;
+    border: solid var(--color-wood);
+    border-width: 0 2px 2px 0;
+    transform: translateY(-25%) rotate(45deg);
+  }
+
+  .dimmi :is(.sezione, .ultime)[open] > summary::after {
+    transform: translateY(25%) rotate(225deg);
+  }
+
+  .dimmi summary:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .dimmi :is(h2, .sezione__nome) {
+    margin: 0;
+    color: var(--color-wood);
+    font-family: var(--font-serif);
+    font-size: 1.25rem;
+    font-weight: 600;
+  }
+
+  .dimmi [data-riassunto] {
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+  }
+
+  .dimmi .sezione__dentro {
+    padding: 0 var(--space-3) var(--space-3);
+  }
+
+  .dimmi .sezione__dentro > p:first-child {
+    margin: 0 0 var(--space-3);
+  }
+
+  .dimmi .ultime ul {
+    margin: 0;
+    padding: 0 var(--space-3) var(--space-3) calc(2 * var(--space-3));
+  }
+
+  .dimmi .forme,
+  .dimmi .tecniche {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
+    gap: var(--space-3);
+  }
+
+  .dimmi fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0 var(--space-3) var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+  }
+
+  .dimmi legend {
+    padding: 0 var(--space-1);
+    font-family: var(--font-serif);
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+
+  .dimmi .riga {
+    padding: var(--space-2) 0;
+  }
+
+  .dimmi .tecniche .riga {
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+  }
+
+  .dimmi fieldset .riga + .riga {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .dimmi .spunta {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .dimmi .spunta input {
+    flex: none;
+    width: 1.375rem;
+    height: 1.375rem;
+    margin: 0;
+    accent-color: var(--color-accent);
+  }
+
+  .dimmi .riga--spenta .spunta {
+    color: var(--color-text-muted);
+  }
+
+  .dimmi .numeri {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-2);
+  }
+
+  .dimmi .campo {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .dimmi .campo--solo {
+    max-width: 20rem;
+    margin-bottom: var(--space-3);
+  }
+
+  .dimmi .campo label {
+    display: block;
+    margin-bottom: var(--space-1);
+    font-size: 0.875rem;
+  }
+
+  .dimmi .campo :is(input, select) {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--color-wood);
+    border-radius: 0.25rem;
+    background: #fff;
+    color: var(--color-text);
+    font: inherit;
+  }
+
+  .dimmi .campo input:disabled {
+    border-color: var(--color-border);
+    background: transparent;
+    color: var(--color-text-muted);
+  }
+
+  .dimmi .campo input[aria-invalid='true'] {
+    border: 2px solid #a02020;
+  }
+
+  .dimmi .errore {
+    margin: var(--space-1) 0 0;
+    color: #a02020;
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+
+  .dimmi .errore:empty {
+    display: none;
+  }
+
+  .dimmi .nota {
+    margin: var(--space-1) 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+  }
+
+  .dimmi .altre__testa {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-3);
+  }
+
+  .dimmi .altre__testa p {
+    margin: 0;
+  }
+
+  .dimmi .altre {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+    align-items: start;
+    gap: 0 var(--space-4);
+    margin: 0 0 var(--space-3);
+    padding: 0;
+    list-style: none;
+  }
+
+  .dimmi .altra {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    column-gap: var(--space-2);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .dimmi .altra .spunta {
+    flex: 1 1 0;
+    min-width: 0;
+    font-weight: 400;
+  }
+
+  .dimmi .altra:has(details[open]) .spunta,
+  .dimmi .altra details[open] {
+    flex: 1 0 100%;
+  }
+
+  .dimmi .altra summary {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 44px;
+    color: var(--color-wood);
+    font-size: 0.9375rem;
+    text-decoration: underline;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .dimmi .altra summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .dimmi .altra__campi {
+    display: grid;
+    gap: var(--space-3);
+    padding: 0 0 var(--space-3);
+  }
+
+  .dimmi .pulsante,
+  .dimmi .link {
+    min-height: 44px;
+    border: 0;
+    border-radius: 0.25rem;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .dimmi .pulsante {
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-accent);
+    color: var(--color-paper);
+    font-weight: 600;
+  }
+
+  .dimmi .pulsante--secondario {
+    border: 1px solid var(--color-wood);
+    background: transparent;
+    color: var(--color-wood);
+  }
+
+  .dimmi .link {
+    justify-self: start;
+    padding: 0;
+    background: none;
+    color: var(--color-wood);
+    text-decoration: underline;
+  }
+
+  .dimmi .barra {
+    position: sticky;
+    bottom: var(--area-barra, 0px);
+    z-index: 1;
+    margin-top: var(--space-5);
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-paper);
+  }
+
+  .dimmi .barra__messaggio {
+    margin: 0 0 var(--space-2);
+  }
+
+  .dimmi .barra__messaggio:empty {
+    display: none;
+  }
+
+  .dimmi .barra__messaggio--errore {
+    color: #a02020;
+    font-weight: 600;
+  }
+
+  .dimmi .barra__pulsanti {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  /* A field reached with the keyboard stops above the save bar. */
+  .dimmi :is(input, select, summary, button) {
+    scroll-margin-block: 1rem 10rem;
+  }
+
+  .dimmi :is(input, select, summary, button, [tabindex]):focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+</style>

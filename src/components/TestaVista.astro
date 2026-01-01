@@ -1,0 +1,11 @@
+---
+// The head of an inner view of the gestore's pages (0.9.5-T1): back, and its title.
+import { t } from '../lib/strings';
+---
+
+<div class="ges__testa">
+  <button type="button" class="ges__indietro" data-indietro aria-label={t('area.gestisci.indietro')}>
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M14.5 6l-6 6 6 6" /></svg>
+  </button>
+  <slot />
+</div>
