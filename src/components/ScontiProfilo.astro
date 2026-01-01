@@ -1,0 +1,119 @@
+---
+// "I tuoi sconti" in the profile (0.9-T4, D354), inside AccediDialog.astro: what each
+// 5% asks for and how far it is, under the three stars. sconti-client.mjs fills it.
+import Stelle from './Stelle.astro';
+import { TIPI_SCONTO } from '../lib/sconti.mjs';
+import { t } from '../lib/strings';
+
+interface Props {
+  idPrefix: string;
+  titolo: 'h2' | 'h3';
+}
+
+const { idPrefix, titolo: Titolo } = Astro.props;
+const id = `${idPrefix}-sconti`;
+const dove: Record<string, string> = { quadri: '/i-miei-quadri', diario: '/diario' };
+---
+
+<div class="sconti-profilo" data-sconti-sezione>
+  <Titolo id={id}>{t('sconti.titolo')}</Titolo>
+  <p data-sconti-regole>{t('sconti.regole')}</p>
+  <p class="sconti-profilo__stelle"><Stelle /> <strong data-sconti-conto></strong></p>
+  <ul data-sconti-profilo aria-labelledby={id} hidden>
+    {
+      TIPI_SCONTO.map((tipo) => (
+        <li data-sconto={tipo}>
+          <strong>{t(`sconti.${tipo}.titolo`)}</strong>
+          <span data-sconto-stato />
+          {dove[tipo] ? (
+            <a href={dove[tipo]} data-sconto-vai>{t(`sconti.${tipo}.vai`)}</a>
+          ) : (
+            <button type="button" data-sconto-vai>{t(`sconti.${tipo}.vai`)}</button>
+          )}
+        </li>
+      ))
+    }
+  </ul>
+  <p role="status" data-sconti-errore hidden>{t('sconti.non_letto')}</p>
+</div>
+
+<style>
+  .sconti-profilo {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    align-self: stretch;
+  }
+
+  .sconti-profilo[hidden] {
+    display: none;
+  }
+
+  .sconti-profilo :is(h2, h3) {
+    margin: 0;
+    font-size: 1.125rem;
+  }
+
+  .sconti-profilo p {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+  }
+
+  .sconti-profilo ul:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .sconti-profilo li {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.125rem;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: 0.25rem;
+    overflow-wrap: anywhere;
+  }
+
+  .sconti-profilo li[data-stato='libero'] {
+    border-color: var(--color-leaf);
+    background: color-mix(in srgb, var(--color-leaf) 12%, var(--color-paper));
+  }
+
+  .sconti-profilo li span {
+    font-size: 0.9375rem;
+  }
+
+  .sconti-profilo .sconti-profilo__stelle {
+    --stella-lato: 1.75rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    color: var(--color-text);
+  }
+
+  /* Nothing read yet, or not readable. */
+  .sconti-profilo__stelle:has(strong:empty) {
+    display: none;
+  }
+
+  .sconti-profilo :is(a, button):not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-wood);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+</style>

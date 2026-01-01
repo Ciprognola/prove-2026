@@ -1,0 +1,80 @@
+---
+// The popup of the footer's "Newsletter" (0.8-T6, D311), once per page (BaseLayout).
+// Without JS the link goes to /newsletter.
+import { t } from '../lib/strings';
+import NovitaForm from './NovitaForm.astro';
+---
+
+<dialog class="novita-dialog" data-novita-dialog aria-labelledby="novita-dialog-titolo">
+  <div class="novita-dialog__testa">
+    <h2 id="novita-dialog-titolo">{t('novita.titolo')}</h2>
+    <button type="button" data-novita-chiudi aria-label={t('novita.chiudi')}>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg>
+    </button>
+  </div>
+  <NovitaForm idPrefix="popup" />
+</dialog>
+
+<script>
+  import { initNovita } from '../lib/novita-client.mjs';
+
+  initNovita();
+</script>
+
+<style>
+  .novita-dialog {
+    box-sizing: border-box;
+    width: min(30rem, calc(100% - 2 * var(--space-3)));
+    max-height: calc(100dvh - 2 * var(--space-3));
+    margin: auto;
+    padding: var(--space-3) var(--space-4) var(--space-4);
+    border: 0;
+    border-radius: 0.5rem;
+    background: var(--color-bg);
+    color: var(--color-text);
+    overflow-y: auto;
+  }
+
+  .novita-dialog::backdrop {
+    background: color-mix(in srgb, var(--color-ink) 55%, transparent);
+  }
+
+  .novita-dialog__testa {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+  }
+
+  .novita-dialog__testa h2 {
+    margin: 0;
+    font-size: 1.375rem;
+  }
+
+  .novita-dialog__testa button {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-text);
+    cursor: pointer;
+  }
+
+  .novita-dialog__testa button:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .novita-dialog svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+</style>
