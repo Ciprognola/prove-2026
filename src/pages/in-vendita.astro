@@ -1,0 +1,930 @@
+---
+import { getCollection, render } from 'astro:content';
+import { getImage, Picture } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ArrivoStanza from '../components/ArrivoStanza.astro';
+import CarrelloDrawer from '../components/CarrelloDrawer.astro';
+import QuadroPannello from '../components/QuadroPannello.astro';
+import '../styles/hud.css';
+import SaltaMenu from '../components/SaltaMenu.astro';
+import filtriQuadri from '../data/filtri-quadri.json';
+import { gruppiQuadro, validateFiltri } from '../lib/filtri-quadri.mjs';
+import { etichettePannello, gruppiFiltriOfferti } from '../lib/quadri-testi';
+import { t } from '../lib/strings';
+import { formatPrezzo, metadataLine, saleArea } from '../lib/quadro-dettagli.mjs';
+import { getSiteMode } from '../lib/site-mode';
+import muroScena from '../data/muro-bianco-scena.json';
+import { sizeCm, validateMuroScena, visibleOnWall } from '../lib/muro-bianco.mjs';
+
+// 0.4-T3: the white wall (D80, D83). Paintings for sale hang in `numero`
+// order at one real scale. 0.4-T6: one painting at a time on a painted
+// background, and the camera walks along the wall (D92, D93, D97).
+//
+// The scene config is the only source of the background's geometry (ADR-010):
+// an invalid config fails the build.
+const configErrors = validateMuroScena(muroScena);
+if (configErrors.length > 0) {
+  throw new Error(`src/data/muro-bianco-scena.json is invalid: ${configErrors.join('; ')}`);
+}
+
+const filtriErrors = validateFiltri(filtriQuadri);
+if (filtriErrors.length > 0) {
+  throw new Error(`src/data/filtri-quadri.json is invalid: ${filtriErrors.join('; ')}`);
+}
+
+// A background is picked by the file name in the config. A file that is
+// missing is not an error: that orientation keeps T3's CSS wall (D83) and the
+// build says so. A file that exists with another size than the config says is.
+const approved = import.meta.glob<{ default: ImageMetadata }>('../../assets/approved/*.png', { eager: true });
+type Orientation = 'orizzontale' | 'verticale';
+function background(orientation: Orientation): ImageMetadata | null {
+  const { file, width, height } = muroScena.orientations[orientation].image;
+  const image = approved[`../../assets/approved/${file}`]?.default;
+  if (!image) {
+    console.warn(`[in-vendita] ${orientation} background "${file}" not found in assets/approved/: that orientation shows the CSS wall`);
+    return null;
+  }
+  if (image.width !== width || image.height !== height) {
+    throw new Error(`muro-bianco-scena.json: ${orientation} image is ${image.width}×${image.height}, config says ${width}×${height}`);
+  }
+  return image;
+}
+async function srcset(image: ImageMetadata, widths: number[], format: 'avif' | 'webp') {
+  const result = await getImage({ src: image, widths, format });
+  return { src: result.src, srcset: result.srcSet.attribute };
+}
+const LANDSCAPE_WIDTHS = [768, 1024, 1440, 1920, 2560, 3840];
+const PORTRAIT_WIDTHS = [480, 768, 1024, 1440, 2048];
+const landscape = background('orizzontale');
+const portrait = background('verticale');
+const fondo = {
+  landscapeAvif: landscape ? await srcset(landscape, LANDSCAPE_WIDTHS, 'avif') : null,
+  landscapeWebp: landscape ? await srcset(landscape, LANDSCAPE_WIDTHS, 'webp') : null,
+  portraitAvif: portrait ? await srcset(portrait, PORTRAIT_WIDTHS, 'avif') : null,
+  portraitWebp: portrait ? await srcset(portrait, PORTRAIT_WIDTHS, 'webp') : null,
+};
+const hasFondo = Boolean(landscape || portrait);
+// What a visitor on a screen of the other orientation sees when only one file exists.
+const fondoAttrs: Record<string, string> = {};
+if (hasFondo && !landscape) fondoAttrs['data-senza-orizzontale'] = '';
+if (hasFondo && !portrait) fondoAttrs['data-senza-verticale'] = '';
+const fondoOrientations = [landscape && 'orizzontale', portrait && 'verticale'].filter(Boolean).join(' ');
+const fallbackImg = fondo.landscapeWebp ?? fondo.portraitWebp;
+const fallbackSize = landscape ?? portrait;
+const buildDate = new Date();
+const quadri = (await getCollection('quadri'))
+  .filter((q) => q.data.pubblicato && q.data.in_vendita && visibleOnWall(q.data, buildDate))
+  .sort((a, b) => a.data.numero - b.data.numero);
+
+// D85, D139: every painting zooms. With a separate high-quality photo,
+// `alta-qualita.<ext>` next to its `originale.*`, it zooms with that; without,
+// with its normal photo. The browser decides per screen whether the zoom is offered (D150).
+const altaQualita = import.meta.glob<ImageMetadata>('/content/quadri/*/alta-qualita.*', { eager: true, import: 'default' });
+const hqByFolder = new Map<string, ImageMetadata>();
+for (const [path, image] of Object.entries(altaQualita)) hqByFolder.set(path.split('/')[3], image);
+
+const ZOOM_WIDTHS = [1600, 2400, 3200, 4000, 6000];
+
+const paintings = await Promise.all(
+  quadri.map(async (q, i) => {
+    const { numero, titolo, dimensioni_cm, forma, immagine, alt, slug, tecnica } = q.data;
+    const { Content } = await render(q);
+    const { w, h } = sizeCm(dimensioni_cm, immagine.width / immagine.height, forma);
+    const sale = saleArea(q.data);
+    let card: string | null = null;
+    if (sale?.kind === 'carrello' && sale.prezzo !== null) card = formatPrezzo(sale.prezzo, t('quadro.prezzo'));
+    else if (sale?.kind === 'riservato') card = t('quadro.riservato');
+    else if (sale?.kind === 'venduto') card = t('quadro.venduto');
+
+    const hq = hqByFolder.get(q.filePath?.split('/').at(-2) ?? '');
+    const zoomSrc = hq ?? immagine;
+    const zoomWidths = [...new Set([...ZOOM_WIDTHS.filter((x) => x < zoomSrc.width), zoomSrc.width])];
+    const zoomImage = await getImage({ src: zoomSrc, widths: zoomWidths, format: 'webp', quality: 85 });
+    const zoom = { srcset: zoomImage.srcSet.attribute, width: zoomSrc.width, fonte: hq ? 'hq' : 'originale' };
+    // D99: the number shown is the position on this wall; `numero` stays internal (cart, request).
+    // 0.6-T8: the story for the details panel (D108), the groups the filters match on (D201).
+    const gruppi = gruppiQuadro({ tecnica, dimensioni_cm }, filtriQuadri);
+    const hasStory = Boolean(q.body?.trim());
+    return { numero, posizione: i + 1, titolo, forma, immagine, alt, slug, w, h, larghezza: w, altezza: h, gruppi, Content, hasStory, sale, card, zoom, meta: metadataLine(q.data, { dimensioni: t('quadro.dimensioni'), diametro: t('quadro.diametro') }), aspect: immagine.width / immagine.height };
+  }),
+);
+
+const SALTA_WIDTH = 320; // the wall's smallest size: the same file, no new image
+const gruppiFiltri = gruppiFiltriOfferti(paintings.map((p) => p.gruppi));
+
+// 0.4-T4 (D89): the cart drawer lists the paintings that can be added to it.
+// The price is the one shown on the wall (null when hidden or missing); the
+// Worker prices a request from its own build-time catalogue, not from this.
+const carrelloQuadri = paintings.flatMap((p) =>
+  p.sale?.kind === 'carrello'
+    ? [{ slug: p.slug, numero: p.numero, titolo: p.titolo, meta: p.meta, prezzo: p.card, prezzo_eur: p.sale.prezzo, immagine: p.immagine }]
+    : [],
+);
+
+const maxW = Math.max(0, ...paintings.map((p) => p.w));
+const maxH = Math.max(0, ...paintings.map((p) => p.h));
+const { orizzontale: oL, verticale: oP } = muroScena.orientations;
+// Everything the CSS needs to place painting 1 before the script has run
+// (the script then lays out the whole wall with the same numbers).
+const sceneVars = [
+  `--max-w-cm:${maxW}`,
+  `--max-h-cm:${maxH}`,
+  `--fill-h-l:${oL.fill.h}`,
+  `--fill-w-l:${oL.fill.w}`,
+  `--eye-l:${oL.eyeLine}`,
+  `--focus-l:${oL.focus[0]}% ${oL.focus[1]}%`,
+  `--fill-h-p:${oP.fill.h}`,
+  `--fill-w-p:${oP.fill.w}`,
+  `--eye-p:${oP.eyeLine}`,
+  `--focus-p:${oP.focus[0]}% ${oP.focus[1]}%`,
+].join(';');
+// ?seed= makes the animals repeatable for the capture scripts; never on the production site.
+const seedAllowed = getSiteMode() !== 'coming-soon';
+---
+<BaseLayout title={t('vendita.titolo')} fullBleed>
+  <ArrivoStanza slot="head" immagine=".muro__fondo-img" />
+  {
+    paintings.length === 0 ? (
+      <section class="muro muro--vuoto">
+        <div class="muro__vuoto">
+          <h1>{t('vendita.titolo')}</h1>
+          <p>{t('vendita.vuoto')}</p>
+          <a href="/ingresso">{t('stub.back')}</a>
+        </div>
+      </section>
+    ) : (
+      <>
+      <section
+        class:list={['muro', { 'muro--fondo': hasFondo }]}
+        data-muro
+        tabindex="-1"
+        style={sceneVars}
+        data-fondo={fondoOrientations}
+        data-seed={seedAllowed ? 'si' : undefined}
+        data-testo-posizione={t('vendita.posizione')}
+        data-testo-dialogo={t('quadro.dialogo')}
+        data-testo-aiuto={t('vendita.aiuto_zoom')}
+        data-testo-aiuto-chiudi={t('vendita.aiuto_chiudi')}
+        data-testo-aggiungi={t('quadro.aggiungi')}
+        data-testo-aggiungi-breve={t('quadro.aggiungi_breve')}
+        data-testo-nel-carrello={t('quadro.nel_carrello')}
+        data-testo-riservato={t('quadro.riservato')}
+        data-testo-venduto={t('quadro.venduto')}
+        {...fondoAttrs}
+      >
+        <div class="muro__camera" data-camera>
+          <div class="muro__css" aria-hidden="true"></div>
+          {
+            hasFondo && fallbackImg && fallbackSize && (
+              <div class="muro__sfondo" data-sfondo="a" aria-hidden="true">
+                <div class="muro__copia" data-copia>
+                  <picture>
+                    {fondo.portraitAvif && <source media="(orientation: portrait)" type="image/avif" srcset={fondo.portraitAvif.srcset} sizes="100vw" />}
+                    {fondo.portraitWebp && <source media="(orientation: portrait)" type="image/webp" srcset={fondo.portraitWebp.srcset} sizes="100vw" />}
+                    {fondo.landscapeAvif && <source type="image/avif" srcset={fondo.landscapeAvif.srcset} sizes="100vw" />}
+                    {fondo.landscapeWebp && <source type="image/webp" srcset={fondo.landscapeWebp.srcset} sizes="100vw" />}
+                    <img
+                      class="muro__fondo-img"
+                      src={fallbackImg.src}
+                      srcset={fallbackImg.srcset}
+                      sizes="100vw"
+                      alt=""
+                      width={fallbackSize.width}
+                      height={fallbackSize.height}
+                      loading="eager"
+                      decoding="async"
+                      draggable="false"
+                    />
+                  </picture>
+                </div>
+              </div>
+            )
+          }
+          <div class="muro__parete" data-parete>
+            {paintings.map((p, i) => (
+              <article
+                class:list={['muro__item', { 'muro__item--tondo': p.forma === 'tondo' }]}
+                data-item
+                data-current={i === 0 ? '' : undefined}
+                data-posizione={p.posizione}
+                data-slug={p.slug}
+                data-aspect={p.aspect}
+                data-tecnica={p.gruppi.tecnica.join(' ')}
+                data-misura={p.gruppi.misura ?? undefined}
+                data-zoom="no"
+                data-zoom-fonte={p.zoom.fonte}
+                data-zoom-srcset={p.zoom.srcset}
+                data-zoom-width={p.zoom.width}
+                style={`--w-cm:${p.w};--h-cm:${p.h}`}
+                aria-label={p.titolo}
+              >
+                <div class="muro__quadro" data-quadro>
+                  <Picture
+                    class="muro__img"
+                    src={p.immagine}
+                    alt={p.alt}
+                    widths={[320, 640, 960, 1280]}
+                    sizes="(min-width: 900px) 40vw, 72vw"
+                    formats={['avif', 'webp']}
+                    fallbackFormat="webp"
+                    loading={i < 2 ? 'eager' : 'lazy'}
+                    decoding="async"
+                  />
+                  <img class="muro__hq" data-hq alt="" draggable="false" hidden />
+                  {
+                    /* D150: the lens sits at the price card's left; with no card, at the painting's top right. Only in "Vedi" (0.9.2-T6, D456). */
+                  }
+                  {p.card ? (
+                    <span class="muro__prezzo">
+                      <span data-prezzo-testo>{p.card}</span>
+                      <button type="button" class="muro__lente hud" data-lente aria-label={t('vendita.ingrandisci')} title={t('vendita.lente')}>
+                      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+                        <circle cx="10.5" cy="10.5" r="6" />
+                        <path d="M15 15l5.5 5.5M10.5 8v5M8 10.5h5" />
+                      </svg>
+                    </button>
+                    </span>
+                  ) : (
+                    <button type="button" class="muro__lente hud" data-lente aria-label={t('vendita.ingrandisci')} title={t('vendita.lente')}>
+                      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+                        <circle cx="10.5" cy="10.5" r="6" />
+                        <path d="M15 15l5.5 5.5M10.5 8v5M8 10.5h5" />
+                      </svg>
+                    </button>
+                  )}
+                </div>
+                <div class="muro__cartellino">
+                  <div class="muro__targhetta hud-cartellino">
+                    <h2 class="muro__nome">{p.titolo}</h2>
+                    {p.meta && <p class="muro__meta">{p.meta}</p>}
+                    {/* Read out by the status line below. */}
+                    <p class="muro__meta" aria-hidden="true">{t('vendita.posizione').replace('{n}', String(p.posizione)).replace('{totale}', String(paintings.length))}</p>
+                  </div>
+                  <div class="muro__azioni">
+                    <button type="button" class="muro__vedi hud hud--pieno" data-vedi aria-label={t('vendita.vedi').replace('{titolo}', p.titolo)}>{t('corridoio.vedi')}</button>
+                    {p.sale?.kind === 'carrello' && (
+                      <button type="button" class="muro__carrello hud" data-carrello data-slug={p.slug} aria-pressed="false" aria-label={t('quadro.aggiungi')}>
+                        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 4h2.5l2.2 10.2a1 1 0 0 0 1 .8h8.6a1 1 0 0 0 1-.76L20 8H6.2" /><circle cx="9.5" cy="19" r="1.4" /><circle cx="17" cy="19" r="1.4" /></svg>
+                        <span data-carrello-parole>{t('quadro.aggiungi_breve')}</span>
+                      </button>
+                    )}
+                    {p.sale?.kind === 'carrello' && <span class="muro__tenuto" data-tenuto hidden />}
+                    {p.sale?.kind === 'carrello' && (
+                      <button type="button" class="muro__carrello hud" data-avvisami aria-label={t('riservato.avvisami_etichetta').replace('{titolo}', p.titolo)} hidden>
+                        {t('riservato.avvisami_breve')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+        <div class="muro__farfalle" data-farfalle aria-hidden="true"></div>
+
+        <h1 class="muro__titolo">{t('vendita.titolo')}</h1>
+        <button type="button" class="muro__freccia muro__freccia--prec hud hud--freccia" data-prec aria-label={t('vendita.precedente')} hidden>
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" /></svg>
+        </button>
+        <button type="button" class="muro__freccia muro__freccia--succ hud hud--freccia" data-succ aria-label={t('vendita.successivo')} hidden={paintings.length < 2}>
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" /></svg>
+        </button>
+        <div class="muro__consiglio" data-aiuto role="status" aria-live="polite"></div>
+        <p class="muro__annuncio" data-stato role="status" aria-live="polite">{t('vendita.posizione').replace('{n}', '1').replace('{totale}', String(paintings.length))}</p>
+        {/* 0.6-T8 (D201): the hallway's "Salta a…" and its filters, in the same corner as there (0.9.2-T6, D456). */}
+        <button
+          type="button"
+          class="muro__salta hud"
+          data-salta
+          data-etichetta-filtri={gruppiFiltri.length > 0 ? t('salta.pulsante_filtri') : undefined}
+          aria-haspopup="dialog"
+          hidden
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /></svg>
+          <span data-salta-parole>{t('salta.pulsante')}</span>
+        </button>
+        <p class="muro__annuncio" data-salta-annuncio aria-live="polite"></p>
+        {/* 0.6-T8 (D108): the details panel of "Vedi", beside the painting; not modal, so the painting can still be zoomed. */}
+        <dialog class="muro__vista" data-vista {...etichettePannello()}>
+          <QuadroPannello />
+        </dialog>
+        {
+          paintings.map((p) => (
+            <template data-quadro-dettagli={p.slug}>
+              <p data-meta>{p.meta}</p>
+              {p.hasStory && (
+                <div data-storia>
+                  <p.Content />
+                </div>
+              )}
+              {p.sale && <span data-sale={p.sale.kind} />}
+            </template>
+          ))
+        }
+        <SaltaMenu quadri={paintings} gruppi={gruppiFiltri} progressive={false} larghezza={SALTA_WIDTH} />
+        <button type="button" class="muro__lente muro__riduci hud" data-riduci aria-label={t('vendita.riduci')} hidden>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+            <circle cx="10.5" cy="10.5" r="6" />
+            <path d="M15 15l5.5 5.5M8 10.5h5" />
+          </svg>
+        </button>
+        {carrelloQuadri.length > 0 && <CarrelloDrawer quadri={carrelloQuadri} page={Astro.url.pathname} />}
+      </section>
+      </>
+    )
+  }
+</BaseLayout>
+
+<script>
+  import { initMuro } from '../lib/muro-bianco-client.mjs';
+  import { initDisponibilita } from '../lib/disponibilita-client.mjs';
+  import { initCarrello } from '../lib/carrello-client.mjs';
+  import { browserStorage, createPreferenze } from '../lib/quadri-preferenze.mjs';
+  import muroScena from '../data/muro-bianco-scena.json';
+
+  const root = document.querySelector('[data-muro]');
+  if (root instanceof HTMLElement) {
+    // One store for the wall's toggles and the cart drawer (0.4-T4).
+    const prefs = createPreferenze(browserStorage());
+    (window as unknown as { __muro?: unknown }).__muro = initMuro(root, prefs, { scena: muroScena });
+    initCarrello(prefs);
+    initDisponibilita();
+  }
+</script>
+
+<style>
+  .muro {
+    /* The scene is the container the sizes below are measured in. */
+    container-type: size;
+    position: relative;
+    flex: 1;
+    min-height: 520px;
+    overflow: hidden;
+    background: var(--muro);
+    color: var(--color-ink);
+    /* The browser handles vertical pans; the client takes the horizontal swipe. */
+    touch-action: pan-y;
+    --eye-line: var(--eye-l);
+    --focus: var(--focus-l);
+    --fill-h: var(--fill-h-l);
+    --fill-w: var(--fill-w-l);
+  }
+  @media (orientation: portrait) {
+    .muro {
+      --eye-line: var(--eye-p);
+      --focus: var(--focus-p);
+      --fill-h: var(--fill-h-p);
+      --fill-w: var(--fill-w-p);
+    }
+  }
+  .muro:focus {
+    outline: none;
+  }
+  .muro--zoom {
+    touch-action: none;
+  }
+
+  /* The camera: everything that belongs to the room. The zoom is its
+     transform (D97); it is the identity at rest. */
+  .muro__camera {
+    position: absolute;
+    inset: 0;
+    transform-origin: 0 0;
+    /* Every painting at the same real scale: the largest one fills fill.h of
+       the scene's height or fill.w of its width. The client lays the wall out
+       with the same numbers; this places painting 1 before it runs. */
+    --k: min(calc(var(--fill-h) * 100cqh / var(--max-h-cm)), calc(var(--fill-w) * 100cqw / var(--max-w-cm)));
+    --eye: calc(var(--eye-line) * 100cqh);
+  }
+
+  /* T3's CSS wall (D83): the background of an orientation that has no painted
+     file. It keeps still while the paintings walk. */
+  .muro__css {
+    position: absolute;
+    inset: 0;
+    display: none;
+    background: linear-gradient(90deg, var(--muro) 0%, var(--muro) 35%, var(--muro-ombra) 100%);
+  }
+  .muro:not(.muro--fondo) .muro__css {
+    display: block;
+  }
+  @media (orientation: portrait) {
+    .muro--fondo[data-senza-verticale] .muro__css {
+      display: block;
+    }
+    .muro--fondo[data-senza-verticale] .muro__sfondo {
+      display: none;
+    }
+  }
+  @media (orientation: landscape) {
+    .muro--fondo[data-senza-orizzontale] .muro__css {
+      display: block;
+    }
+    .muro--fondo[data-senza-orizzontale] .muro__sfondo {
+      display: none;
+    }
+  }
+  /* Skirting board and wooden floor: the bottom 12 % of the scene. */
+  .muro__css::before,
+  .muro__css::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    pointer-events: none;
+  }
+  .muro__css::before {
+    bottom: 12cqh;
+    height: 2.5cqh;
+    background: var(--battiscopa);
+    box-shadow: 0 -1px 0 color-mix(in srgb, var(--muro-ombra) 80%, transparent), 0 1px 3px rgb(0 0 0 / 0.12);
+  }
+  .muro__css::after {
+    bottom: 0;
+    height: 12cqh;
+    background:
+      repeating-linear-gradient(90deg, transparent 0 11.6vw, rgb(0 0 0 / 0.18) 11.6vw calc(11.6vw + 2px)),
+      linear-gradient(180deg, color-mix(in srgb, var(--pavimento) 80%, black) 0%, var(--pavimento) 40%);
+  }
+
+  /* The painted background (A-0.4-01): a strip of three copies (mirrored,
+     normal, mirrored) laid by the client, each as object-fit: cover would
+     draw it. Layer B (cloned by the client) crossfades over A in a step. */
+  .muro__sfondo {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .muro__sfondo[data-sfondo='b'] {
+    opacity: 0;
+  }
+  .muro__copia {
+    position: absolute;
+    inset: 0;
+  }
+  .muro__copia picture {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .muro__fondo-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: var(--focus);
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+
+  .muro__titolo {
+    position: absolute;
+    /* --fascia: where the painted beam ends (set by the client); the title hangs below it. */
+    top: max(2.5cqh, calc(var(--fascia, 0px) + 0.6rem));
+    left: 4cqw;
+    margin: 0;
+    font-size: clamp(1rem, 2.4cqw, 1.5rem);
+    z-index: 2;
+  }
+
+  /* The wall: translated sideways by the walk; holds the paintings and the geckos. */
+  .muro__parete {
+    position: absolute;
+    inset: 0;
+  }
+
+  /* Only the painting at rest, or the two of a step, are shown. */
+  .muro__item {
+    /* The client sizes it and measures its label at once: the site's
+       reduced-motion rule must not animate that. */
+    transition: none;
+    position: absolute;
+    left: 50%;
+    top: var(--eye);
+    width: calc(var(--w-cm) * var(--k));
+    height: calc(var(--h-cm) * var(--k));
+    transform: translate(-50%, -50%);
+  }
+  .muro--pronto .muro__item {
+    transform: none;
+  }
+  .muro__item:not([data-current]):not([data-cammino]) {
+    visibility: hidden;
+  }
+
+  .muro__quadro {
+    position: absolute;
+    inset: 0;
+    /* Light from the left (D44): the shadow falls down and to the right. */
+    box-shadow: 0.9cqw 1.2cqw 2.2cqw rgb(60 40 30 / 0.28), 0.15cqw 0.2cqw 0.4cqw rgb(60 40 30 / 0.3);
+    background: var(--muro-ombra);
+  }
+  /* Pinch, double tap and drag on a painting that can be zoomed are the client's. */
+  .muro__item[data-zoom='si'] .muro__quadro {
+    touch-action: none;
+  }
+  .muro__item--tondo .muro__quadro {
+    border-radius: 50%;
+  }
+  .muro__item--tondo .muro__img,
+  .muro__item--tondo .muro__hq {
+    border-radius: 50%;
+  }
+
+  .muro__img,
+  .muro__hq {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+  .muro__hq {
+    position: absolute;
+    inset: 0;
+  }
+  .muro__hq[hidden] {
+    display: none;
+  }
+
+  /* D75: the price card, bottom right, overlapping the corner by about a quarter of its size. */
+  .muro__prezzo {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    transform-origin: 100% 100%;
+    /* --contro-scala: set by the client while "Vedi" moves the camera in (D108). */
+    transform: scale(var(--contro-scala, 1)) translate(25%, 25%);
+    padding: 0.35em 0.7em;
+    border-radius: 0.4em;
+    background: var(--cartellino-prezzo);
+    color: var(--cartellino-testo);
+    font-family: var(--font-serif);
+    font-weight: 700;
+    font-size: clamp(0.875rem, 1.9cqw, 1.25rem);
+    line-height: 1.2;
+    white-space: nowrap;
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.28);
+    pointer-events: none;
+  }
+
+  /* D84: a small label under the painting. */
+  .muro__cartellino {
+    position: absolute;
+    /* --aria: the same air between painting, price, label and buttons; the client sets it from the
+       scene's height (0.9.2-T8, D463). */
+    top: calc(100% + var(--aria, 1rem) + 0.4rem);
+    left: 50%;
+    transform: translateX(-50%);
+    width: max(100%, 18rem);
+    max-width: 80cqw;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  /* 0.7-T11 (D289): narrower than `cartellinoSottoPx`, the card would cover the
+     picture, so it hangs between it and its label. In "Vedi" the painting is
+     large: it goes back to the corner. */
+  .muro:not(.muro--vista) .muro__item--piccolo .muro__prezzo {
+    right: auto;
+    left: 50%;
+    bottom: auto;
+    top: calc(100% + var(--aria, 1rem));
+    transform: translateX(-50%);
+  }
+  .muro__item--piccolo:has(.muro__prezzo) .muro__cartellino {
+    /* The price card is 1.9 of its own letters high. */
+    top: calc(100% + 2 * var(--aria, 1rem) + 1.9 * clamp(0.875rem, 1.9cqw, 1.25rem));
+  }
+  .muro__targhetta {
+    font-size: 0.8125rem;
+  }
+  .muro__nome {
+    margin: 0;
+    font-size: clamp(1rem, 2.1cqw, 1.25rem);
+    line-height: 1.25;
+    color: var(--color-ink);
+  }
+  .muro__meta {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+  }
+
+  /* D150: the 7-second zoom hint, a small card under the current painting's label. */
+  .muro__consiglio {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 4;
+    pointer-events: none;
+  }
+  .muro__consiglio :global(.muro__consiglio-carta) {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    box-sizing: border-box;
+    padding: 0.5rem 0.5rem 0.5rem 0.9rem;
+    border-radius: 0.6rem;
+    background: var(--cartellino-prezzo);
+    color: var(--cartellino-testo);
+    font-family: var(--font-serif);
+    font-size: 0.9375rem;
+    line-height: 1.3;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.28);
+    opacity: 0;
+    transition: opacity 250ms linear;
+    pointer-events: auto;
+  }
+  .muro__consiglio :global(.muro__consiglio-carta--dentro) {
+    opacity: 1;
+  }
+  .muro__consiglio :global(.muro__consiglio-chiudi) {
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 0.6rem;
+    border: 0;
+    border-radius: 0.4rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .muro__consiglio :global(.muro__consiglio-carta) {
+      transition: none;
+    }
+  }
+
+  .muro__azioni {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.4rem 0.5rem;
+    margin-top: calc(var(--aria, 1rem) - 0.25rem);
+  }
+
+  .muro__quadro {
+    cursor: pointer;
+  }
+
+  /* 0.6-T8 (D201): in the scene's top right corner, beside the cart when there is one
+     (0.9.2-T6, D456). */
+  .muro__salta {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    z-index: 4;
+    min-height: 48px;
+    max-width: calc(100cqw - 1.5rem - 56px);
+    padding: 0 1.1rem 0 0.8rem;
+    white-space: nowrap;
+    transition: opacity var(--ui-fade, 250ms) linear;
+  }
+  .muro:has([data-carrello-apri]:not([hidden])) .muro__salta {
+    right: calc(0.75rem + 48px + 0.5rem);
+  }
+  .muro__salta[data-attivo='true'] {
+    --hud-fondo: var(--color-ink);
+  }
+
+  .muro__annuncio {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  /* 0.6-T8 (D108): covers the scene but takes no pointer; only its panel does. */
+  .muro__vista {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-text);
+    pointer-events: none;
+  }
+  .muro__vista > :global(*) {
+    pointer-events: auto;
+  }
+
+  /* 0.7-T3: in the cart button's place for a painting with no price card, while it is reserved or once sold. */
+  .muro__tenuto {
+    display: inline-grid;
+    place-items: center;
+    min-height: 44px;
+    padding: 0.5rem 1.1rem;
+    color: var(--color-wood);
+    font-size: 0.9375rem;
+    font-weight: 700;
+  }
+  .muro__carrello[hidden],
+  .muro__tenuto[hidden] {
+    display: none;
+  }
+  .muro__carrello[aria-pressed='true'] {
+    --hud-fondo: var(--color-ink);
+  }
+
+  /* On the pale wall the site's own focus colour is easier to see than the glow. */
+  .muro :global(.hud:focus-visible) {
+    outline-color: var(--color-focus);
+  }
+
+  .muro__lente {
+    width: 48px;
+    height: 48px;
+    padding: 0;
+  }
+  .muro__lente svg {
+    stroke-width: 2;
+  }
+  .muro__riduci[hidden] {
+    display: none;
+  }
+
+  /* 0.9.2-T2 (D440): the arrows stand at the painting's own edges, like the hallway's; the client sets where. */
+  .muro__freccia {
+    position: absolute;
+    /* Of the scene, not cqh: on a screen shorter than the scene's min-height that is 0. */
+    top: calc(var(--eye-line) * 100%);
+    transform: translateY(-50%);
+    z-index: 3;
+  }
+  .muro__freccia--prec {
+    right: calc(50% + var(--freccia-x, 40%));
+  }
+  .muro__freccia--succ {
+    left: calc(50% + var(--freccia-x, 40%));
+  }
+
+  .muro__lente {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    transform-origin: 100% 0;
+    transform: scale(var(--contro-scala, 1));
+    display: none;
+  }
+  /* D139, D150: only where the browser says the zoom is offered on this screen; and only
+     once the painting is seen up close, after "Vedi" (0.9.2-T6, D456). */
+  .muro--vista .muro__item[data-current][data-zoom='si'] .muro__lente {
+    display: grid;
+  }
+  /* D150: on the price card, at its left, centred on it and touching it. */
+  .muro__prezzo .muro__lente {
+    top: 50%;
+    right: 100%;
+    transform: translateY(-50%);
+    font-size: 1rem;
+    font-weight: 400;
+    pointer-events: auto;
+  }
+  /* "−": in the scene's corner while zoomed. */
+  .muro__riduci {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    display: grid;
+    z-index: 5;
+  }
+
+  /* The zoom takes the controls, the price card and the label away and
+     brings them back (D97): --ui-fade is zoom.uiFadeMs. */
+  .muro__titolo,
+  .muro__prezzo,
+  .muro__cartellino,
+  .muro__lente {
+    transition: opacity var(--ui-fade, 250ms) linear;
+  }
+  .muro__freccia {
+    /* Away in the zoom, and while one painting gives way to the next (0.9.2-T9, D464). */
+    transition: opacity var(--ui-fade, 250ms) linear;
+  }
+  /* One that was not there before fades in too. */
+  @starting-style {
+    .muro__freccia {
+      opacity: 0;
+    }
+  }
+  .muro--camminando .muro__freccia {
+    opacity: 0;
+  }
+  /* In "Vedi" the price card and the lens stay (D108). */
+  .muro--vista .muro__titolo,
+  .muro--vista .muro__salta,
+  .muro--vista .muro__freccia,
+  .muro--vista .muro__item[data-current] .muro__cartellino,
+  .muro--ui-fuori .muro__titolo,
+  .muro--ui-fuori .muro__salta,
+  .muro--ui-fuori .muro__freccia,
+  .muro--ui-fuori .muro__item[data-current] .muro__prezzo,
+  .muro--ui-fuori .muro__item[data-current] .muro__cartellino,
+  .muro--ui-fuori .muro__item[data-current] .muro__lente {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .muro--zoom .muro__quadro {
+    cursor: grab;
+  }
+
+  /* Geckos (0.4-T6, D94): on the wall, in wall px like the paintings, so they
+     walk with it; their parts turn about their joints (the hallway's rules). */
+  .muro__parete :global(.geco) {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100px;
+    height: 100px;
+    transform-origin: 0 0;
+    will-change: transform;
+    pointer-events: none;
+    backface-visibility: hidden;
+  }
+
+  .muro__parete :global(.geco__corpo),
+  .muro__parete :global(.geco__parte) {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50px 50px;
+    /* Each part its own layer: the gait only moves layers, nothing repaints. */
+    will-change: transform;
+  }
+
+  .muro__parete :global(.geco__svg) {
+    position: absolute;
+    inset: 0;
+    display: block;
+    overflow: visible;
+  }
+
+  /* Butterflies (0.4-T6, D95): over the scene, crossing it. The client sets
+     each butterfly's transform. */
+  .muro__farfalle {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+    pointer-events: none;
+    contain: strict;
+  }
+
+  .muro__farfalle :global(.farfalla) {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100px;
+    height: 100px;
+    transform-origin: 50px 50px;
+    will-change: transform;
+  }
+
+  .muro__farfalle :global(.farfalla__svg) {
+    position: absolute;
+    inset: 0;
+    display: block;
+    overflow: visible;
+  }
+
+  /* The wings' own layer: the beat is a scaleX about the body. */
+  .muro__farfalle :global(.farfalla__ali) {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50px 50px;
+    will-change: transform;
+  }
+
+  /* Under reduced motion a step is a crossfade between the old wall (a clone) and the new. */
+  .muro__parete--ghost {
+    pointer-events: none;
+  }
+
+  .muro--vuoto {
+    display: grid;
+    place-items: center;
+    padding: var(--space-4);
+    text-align: center;
+  }
+  .muro__vuoto {
+    max-width: 32rem;
+  }
+</style>

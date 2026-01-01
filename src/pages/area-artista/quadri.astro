@@ -1,0 +1,466 @@
+---
+// The paintings editor (0.7-T4, D246, ADR-013). The page is a public file: it
+// holds the texts and the small pictures of the published paintings, already
+// public. The paintings' data comes from the Worker after the role check
+// (src/lib/editor-quadri-client.mjs).
+import '../../styles/area-editor.css';
+import { getCollection } from 'astro:content';
+import { getImage } from 'astro:assets';
+import AreaArtistaLayout from '../../layouts/AreaArtistaLayout.astro';
+import type { ImageMetadata } from 'astro';
+import corridoio from '../../data/corridoio-scena.json';
+import muro from '../../data/muro-bianco-scena.json';
+import { FORME, LIMITI, STATI } from '../../lib/editor-quadri.mjs';
+import { miniatureQuadri } from '../../lib/miniature-quadri';
+import { getSiteMode } from '../../lib/site-mode';
+import { t, tPrefisso } from '../../lib/strings';
+
+const quadri = getSiteMode() === 'coming-soon' ? [] : (await getCollection('quadri')).filter((q) => q.data.pubblicato);
+const miniature = await miniatureQuadri(quadri, 400);
+const testi = { ...tPrefisso('area.quadri.'), ...tPrefisso('area.pubblica.'), ...tPrefisso('quadro.') };
+// The two rooms behind the preview (0.7-T11), as the site shows them.
+const approvati = import.meta.glob<{ default: ImageMetadata }>('../../../assets/approved/*.png', { eager: true });
+const stanze = await Promise.all(
+  Object.entries({ quadri: corridoio, vendita: muro }).map(async ([stanza, scena]) => {
+    const sfondo = approvati[`../../../assets/approved/${scena.orientations.orizzontale.image.file}`]?.default;
+    return { stanza, src: sfondo && (await getImage({ src: sfondo, width: 1024, format: 'webp' })).src };
+  }),
+);
+const f = (chiave: string) => t(`area.quadri.form.${chiave}`);
+
+const campo = (nome: string, extra: Record<string, unknown> = {}) => ({ id: `eq-${nome}`, name: nome, autocomplete: 'off', 'aria-describedby': `eq-${nome}-errore eq-${nome}-aiuto`, ...extra });
+---
+
+<AreaArtistaLayout titolo={t('area.quadri.titolo')}>
+  <div class="eq" data-editor-quadri data-testi={JSON.stringify(testi)} data-miniature={JSON.stringify(miniature)}>
+    <div class="eq__testa">
+      <button type="button" class="eq__pulsante" aria-describedby="eq-aggiungi-aiuto" data-aggiungi>{t('area.quadri.aggiungi')}</button>
+      <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" multiple hidden data-aggiungi-file />
+      <span class="eq__aiuto" id="eq-aggiungi-aiuto">{t('area.quadri.aggiungi_aiuto')}</span>
+    </div>
+
+    <p class="eq__avviso" role="status" tabindex="-1" data-avviso></p>
+
+    <details class="eq__modifiche" data-modifiche hidden>
+      <summary>{t('area.quadri.modifiche.titolo')}</summary>
+      <ul data-modifiche-lista></ul>
+    </details>
+
+    <p data-carico role="status">{t('area.quadri.caricamento')}</p>
+    <p data-errore-lista hidden role="alert">
+      {t('area.quadri.errore_lista')}
+      <button type="button" class="eq__secondario" data-riprova>{t('area.riprova')}</button>
+    </p>
+    <div data-elenco hidden>
+      <div class="eq__cerca">
+        <input type="search" autocomplete="off" aria-label={t('area.quadri.cerca')} placeholder={t('area.quadri.cerca')} data-cerca />
+        <fieldset class="eq__filtro">
+          <legend>{t('area.quadri.filtro')}</legend>
+          {['tutti', 'quadri', 'vendita'].map((stanza) => (
+            <label>
+              <input type="radio" name="eq-filtro" value={stanza} checked={stanza === 'tutti'} />
+              <span>{t(stanza === 'tutti' ? 'area.quadri.filtro.tutti' : `area.quadri.stanza.${stanza}`)}</span>
+            </label>
+          ))}
+        </fieldset>
+      </div>
+      <ul class="eq__lista" data-lista></ul>
+      <p data-nessuno hidden>{t('area.quadri.nessuno')}</p>
+    </div>
+
+    <dialog class="eq__dialogo" data-dialogo aria-labelledby="eq-dialogo-titolo">
+      <form novalidate data-form>
+        <div class="eq__testata">
+          <h2 id="eq-dialogo-titolo" tabindex="-1" data-dialogo-titolo></h2>
+          <button type="button" class="eq__chiudi" data-chiudi aria-label={f('chiudi')}>
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+
+        <div class="eq__campi">
+          <section class="eq__gruppo" aria-labelledby="eq-g-foto">
+            <h3 id="eq-g-foto">{f('gruppo.foto')}</h3>
+            <div class="eq__campo eq__foto">
+              <span class="eq__nome">{f('foto')}</span>
+              <img data-foto alt={f('foto_alt')} hidden />
+              <figure class="eq__scena" data-scena hidden>
+                {stanze.map(({ stanza, src }) => src && <img class="eq__stanza" data-sfondo={stanza} src={src} alt="" loading="lazy" draggable="false" />)}
+                <div class="eq__tela" data-tela>
+                  <canvas data-inquadra role="img" aria-label={f('anteprima')} data-nome-fermo={f('anteprima')} data-nome-attivo={f('inquadra.area')}></canvas>
+                </div>
+                <figcaption>
+                  <strong data-scena-titolo></strong>
+                  <span data-scena-meta></span>
+                </figcaption>
+              </figure>
+              <div class="eq__inquadra" data-strumenti hidden>
+                <p class="eq__aiuto">{f('inquadra.aiuto')}</p>
+                <label>
+                  <span>{f('inquadra.zoom')}</span>
+                  <input type="range" min="0" max="1" step="0.01" data-zoom />
+                </label>
+                <div class="eq__azioni">
+                  <button type="button" class="eq__pulsante" data-inquadra-ok>{f('inquadra.ok')}</button>
+                  <button type="button" class="eq__secondario" data-inquadra-centra>{f('inquadra.centra')}</button>
+                </div>
+              </div>
+              <p data-foto-stato role="status"></p>
+              <div class="eq__piccola" data-foto-piccola hidden>
+                <p data-foto-piccola-testo></p>
+                <label class="eq__scelta"><input type="checkbox" name="foto_piccola" /> <span>{f('foto_piccola_ok')}</span></label>
+              </div>
+              <div class="eq__azioni">
+                <button type="button" class="eq__pulsante" data-inquadra-apri hidden>{f('inquadra')}</button>
+                <button type="button" class="eq__secondario" data-cambia-foto aria-describedby="eq-foto-errore">{f('cambia_foto')}</button>
+              </div>
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" hidden data-foto-file />
+              <span class="eq__errore" id="eq-foto-errore" data-errore="foto"></span>
+            </div>
+
+            <fieldset>
+              <legend>{f('forma')}</legend>
+              <div class="eq__scelte">
+                {FORME.map((forma) => (
+                  <label class="eq__scelta"><input type="radio" name="forma" value={forma} /> <span>{f(`forma.${forma}`)}</span></label>
+                ))}
+              </div>
+            </fieldset>
+            <div>
+              <div class="eq__coppia">
+                <div class="eq__campo">
+                  <label for="eq-larghezza" data-larghezza-nome>{f('larghezza')}</label>
+                  <input type="text" inputmode="decimal" {...campo('larghezza', { 'aria-describedby': 'eq-dimensioni-errore eq-dimensioni-aiuto' })} />
+                </div>
+                <div class="eq__campo" data-altezza>
+                  <label for="eq-altezza">{f('altezza')}</label>
+                  <input type="text" inputmode="decimal" {...campo('altezza', { 'aria-describedby': 'eq-dimensioni-errore eq-dimensioni-aiuto' })} />
+                </div>
+              </div>
+              <span class="eq__errore" id="eq-dimensioni-errore" data-errore="dimensioni_cm"></span>
+              <p class="eq__aiuto" id="eq-dimensioni-aiuto" data-misure-aiuto role="status"></p>
+              <button type="button" class="eq__secondario" data-scambia hidden>{f('misure_scambia')}</button>
+            </div>
+            <div>
+              <label class="eq__scelta"><input type="checkbox" name="tela" /> <span>{t('area.quadri.tela.etichetta')}<small>{t('area.quadri.tela.aiuto')}</small></span></label>
+              <div class="eq__campo" data-profondita hidden>
+                <label for="eq-profondita">{t('area.quadri.tela.profondita')}</label>
+                <input type="text" inputmode="decimal" {...campo('profondita')} />
+                <span class="eq__aiuto" id="eq-profondita-aiuto">{t('area.quadri.tela.profondita_aiuto').replace('{cm}', String(corridoio.tela.profonditaCm))}</span>
+                <span class="eq__errore" id="eq-profondita-errore" data-errore="profondita"></span>
+              </div>
+            </div>
+          </section>
+
+          <section class="eq__gruppo" aria-labelledby="eq-g-quadro">
+            <h3 id="eq-g-quadro">{f('gruppo.quadro')}</h3>
+            <div class="eq__campo">
+              <label for="eq-titolo">{f('titolo')}</label>
+              <input type="text" {...campo('titolo', { maxlength: LIMITI.titolo, required: true })} />
+              <span class="eq__errore" id="eq-titolo-errore" data-errore="titolo"></span>
+            </div>
+
+            <div class="eq__coppia">
+              <div class="eq__campo">
+                <label for="eq-anno">{f('anno')}</label>
+                <input type="text" inputmode="numeric" {...campo('anno', { maxlength: 4 })} />
+                <span class="eq__errore" id="eq-anno-errore" data-errore="anno"></span>
+              </div>
+              <div class="eq__campo">
+                <label for="eq-tecnica">{f('tecnica')}</label>
+                <input type="text" {...campo('tecnica', { maxlength: LIMITI.tecnica, list: 'eq-tecniche' })} />
+                <datalist id="eq-tecniche" data-tecniche></datalist>
+                <span class="eq__aiuto" id="eq-tecnica-aiuto">{f('tecnica_aiuto')}</span>
+                <span class="eq__errore" id="eq-tecnica-errore" data-errore="tecnica"></span>
+              </div>
+            </div>
+
+            <div class="eq__campo">
+              <label for="eq-storia">{f('storia')}</label>
+              <textarea rows="6" {...campo('storia', { maxlength: LIMITI.storia })}></textarea>
+              <span class="eq__aiuto" id="eq-storia-aiuto">{f('storia_aiuto')}</span>
+              <span class="eq__errore" id="eq-storia-errore" data-errore="storia"></span>
+            </div>
+          </section>
+
+          <section class="eq__gruppo" aria-labelledby="eq-g-sito">
+            <h3 id="eq-g-sito">{f('gruppo.sito')}</h3>
+            <fieldset>
+              <legend>{f('stanza')}</legend>
+              <div class="eq__scelte">
+                {['quadri', 'vendita'].map((stanza) => (
+                  <label class="eq__scelta">
+                    <input type="radio" name="stanza" value={stanza} />
+                    <span>{f(`stanza.${stanza}`)}<small>{f(`stanza.${stanza}_aiuto`)}</small></span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <div class="eq__vendita" data-vendita>
+              <div class="eq__campo">
+                <label for="eq-prezzo_eur">{f('prezzo')}</label>
+                <input type="text" inputmode="decimal" {...campo('prezzo_eur')} />
+                <span class="eq__aiuto" id="eq-prezzo_eur-aiuto">{f('prezzo_aiuto')}</span>
+                <span class="eq__errore" id="eq-prezzo_eur-errore" data-errore="prezzo_eur"></span>
+              </div>
+              <label class="eq__scelta"><input type="checkbox" name="prezzo_visibile" /> <span>{f('prezzo_visibile')}</span></label>
+              <fieldset>
+                <legend>{f('stato')}</legend>
+                <div class="eq__scelte">
+                  {STATI.map((stato) => (
+                    <label class="eq__scelta">
+                      <input type="radio" name="stato" value={stato} />
+                      <span>{f(`stato.${stato}`)}{stato !== 'disponibile' && <small>{f(`stato.${stato}_aiuto`)}</small>}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            </div>
+            <label class="eq__scelta"><input type="checkbox" name="pubblicato" /> <span>{f('pubblicato')}</span></label>
+          </section>
+
+          <details class="eq__gruppo" data-altro>
+            <summary>{f('gruppo.altro')}</summary>
+            <div class="eq__campo">
+              <label for="eq-etichette">{f('etichette')}</label>
+              <input type="text" autocapitalize="none" {...campo('etichette')} />
+              <span class="eq__aiuto" id="eq-etichette-aiuto">{f('etichette_aiuto')}</span>
+              <span class="eq__errore" id="eq-etichette-errore" data-errore="etichette"></span>
+            </div>
+            <div class="eq__campo">
+              <label for="eq-alt">{f('alt')}</label>
+              <textarea rows="2" {...campo('alt', { maxlength: LIMITI.alt })}></textarea>
+              <span class="eq__aiuto" id="eq-alt-aiuto">{f('alt_aiuto')}</span>
+              <span class="eq__errore" id="eq-alt-errore" data-errore="alt"></span>
+            </div>
+          </details>
+        </div>
+
+        <div class="eq__piede">
+          <p class="eq__esito" role="alert" data-esito></p>
+          <div class="eq__esci" data-esci hidden role="alertdialog" aria-labelledby="eq-esci-testo">
+            <p id="eq-esci-testo">{t('area.quadri.esci.testo')}</p>
+            <button type="button" class="eq__pulsante" data-esci-resta>{t('area.quadri.esci.resta')}</button>
+            <button type="button" class="eq__secondario" data-esci-chiudi>{t('area.quadri.esci.chiudi')}</button>
+          </div>
+          <div class="eq__azioni" data-azioni>
+            <button type="submit" class="eq__pulsante" data-salva>{f('salva')}</button>
+            <button type="button" class="eq__secondario" data-annulla>{f('annulla')}</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+  </div>
+</AreaArtistaLayout>
+
+<script>
+  import { initEditorQuadri } from '../../lib/editor-quadri-client.mjs';
+
+  initEditorQuadri();
+</script>
+
+<style is:global>
+  /* Global because the list is written by the script; every rule is under .eq. */
+  .eq__cerca {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-3);
+  }
+  .eq .eq__cerca input[type='search'] {
+    flex: 1 1 14rem;
+    max-width: 24rem;
+    border-radius: 0.5rem;
+    background: #fff;
+  }
+  .eq__filtro {
+    display: flex;
+    gap: 0.375rem;
+  }
+  .eq__filtro legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .eq__filtro label {
+    position: relative;
+  }
+  .eq__filtro input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .eq__filtro span {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 0.75rem;
+    border-radius: 999px;
+    color: var(--color-wood);
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+  .eq__filtro input:checked + span {
+    background: color-mix(in srgb, var(--color-surface) 55%, var(--color-paper));
+  }
+  .eq__filtro input:focus-visible + span {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  /* The paintings as she knows them: by their picture. */
+  .eq__lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 45%), 1fr));
+    gap: var(--space-3);
+  }
+  .eq__quadro {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 0.75rem;
+    overflow: hidden;
+    background: var(--area-scheda);
+    color: var(--color-text);
+    text-align: left;
+    cursor: pointer;
+  }
+  .eq__quadro:hover {
+    border-color: var(--color-wood);
+  }
+  .eq__quadro > :is(img, span:first-child) {
+    flex: none;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: cover;
+    background: color-mix(in srgb, var(--color-wood) 15%, var(--color-paper));
+  }
+  .eq__quadro > span:last-child {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px var(--space-2);
+    min-width: 0;
+    padding: var(--space-2) 0.75rem 0.75rem;
+  }
+  .eq__quadro :is(strong, small) {
+    flex-basis: 100%;
+    line-height: 1.3;
+  }
+  .eq__quadro small {
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+  }
+  .eq__quadro .eq__etichetta {
+    margin-top: 2px;
+  }
+
+  /* The preview (0.7-T11): the painting in its room, as the site hangs it. */
+  .eq__scena {
+    position: relative;
+    container-type: size;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: clamp(15rem, 44dvh, 24rem);
+    margin: 0;
+    overflow: hidden;
+    border-radius: 0.5rem;
+    background: var(--color-surface);
+  }
+  .eq__scena .eq__stanza {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+    object-fit: cover;
+    visibility: hidden;
+  }
+  .eq__scena[data-stanza='quadri'] [data-sfondo='quadri'],
+  .eq__scena[data-stanza='vendita'] [data-sfondo='vendita'] {
+    visibility: visible;
+  }
+  .eq__tela {
+    position: relative;
+    width: min(72cqw, calc((100cqh - 6.5rem) * var(--aspetto, 1)));
+    aspect-ratio: var(--aspetto, 1);
+    margin-bottom: 3.5rem;
+    box-shadow: 0 0.5rem 1.25rem rgb(43 27 18 / 0.4);
+  }
+  .eq__tela canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .eq__scena[data-forma='tondo'] :is(.eq__tela, canvas) {
+    border-radius: 50%;
+  }
+  .eq__scena[data-attiva] canvas {
+    outline: 3px dashed var(--color-paper);
+    outline-offset: 3px;
+    cursor: grab;
+    touch-action: none;
+  }
+  .eq__scena[data-attiva] canvas:focus-visible {
+    outline: 3px solid var(--color-focus);
+  }
+  .eq__scena[data-attiva] canvas.studio__inquadra--prende {
+    cursor: grabbing;
+  }
+  .eq__scena figcaption {
+    position: absolute;
+    bottom: var(--space-2);
+    max-width: calc(100% - 2 * var(--space-2));
+    padding: var(--space-1) var(--space-3);
+    border-radius: 0.25rem;
+    background: var(--color-paper);
+    font-size: 0.875rem;
+    line-height: 1.3;
+    text-align: center;
+  }
+  .eq__scena figcaption > * {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+  .eq__inquadra {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    width: 100%;
+  }
+  .eq__inquadra input {
+    display: block;
+    width: 100%;
+    height: 44px;
+    margin: 0;
+    accent-color: var(--color-accent);
+  }
+  .eq__piccola {
+    padding: var(--space-2) var(--space-3);
+    border-left: 4px solid var(--color-accent);
+    background: color-mix(in srgb, var(--color-surface) 35%, var(--color-paper));
+  }
+  .eq__coppia {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+    gap: var(--space-3);
+  }
+  .eq__vendita {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding-left: var(--space-3);
+    border-left: 4px solid var(--color-surface);
+  }
+</style>

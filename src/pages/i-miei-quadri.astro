@@ -1,0 +1,908 @@
+---
+import { getCollection, render } from 'astro:content';
+import { getImage, Picture } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { t } from '../lib/strings';
+import scena from '../data/corridoio-scena.json';
+import { validateScena, viewCssVars } from '../lib/corridoio-geometry.mjs';
+import { PX_PER_CM } from '../lib/corridoio-client.mjs';
+import { metadataLine, misureMostrate, saleArea } from '../lib/quadro-dettagli.mjs';
+import formatiTela from '../data/formati-tela.json';
+import { matchFormato, paintingShare, sizeRange, validateFormati } from '../lib/centro.mjs';
+import filtriQuadri from '../data/filtri-quadri.json';
+import { gruppiQuadro, validateFiltri } from '../lib/filtri-quadri.mjs';
+import { etichettePannello, gruppiFiltriOfferti } from '../lib/quadri-testi';
+import QuadroPannello from '../components/QuadroPannello.astro';
+import '../styles/hud.css';
+import SaltaMenu from '../components/SaltaMenu.astro';
+import PennelloDiario from '../components/PennelloDiario.astro';
+import muro from '../assets/corridoio/muro.webp';
+import pavimento from '../assets/corridoio/pavimento.webp';
+import arredi from '../assets/corridoio/arredi.webp';
+
+// The scene config is the only source of the background's geometry (D45,
+// ADR-010): an invalid config fails the build.
+const configErrors = validateScena(scena);
+if (configErrors.length > 0) {
+  throw new Error(`src/data/corridoio-scena.json is invalid: ${configErrors.join('; ')}`);
+}
+// 0.3-T11: the canvas formats (D58), editable as the artist's canvases change.
+const formatiErrors = validateFormati(formatiTela);
+if (formatiErrors.length > 0) {
+  throw new Error(`src/data/formati-tela.json is invalid: ${formatiErrors.join('; ')}`);
+}
+// 0.5.6-T2 (D174, D188): the filters' groups, editable like the canvas formats.
+const filtriErrors = validateFiltri(filtriQuadri);
+if (filtriErrors.length > 0) {
+  throw new Error(`src/data/filtri-quadri.json is invalid: ${filtriErrors.join('; ')}`);
+}
+
+// Backgrounds are picked by the file name in the config, so swapping the
+// Corridoio for a new frame is a config change only.
+const approved = import.meta.glob<{ default: ImageMetadata }>('../../assets/approved/*.png', { eager: true });
+function background(orientation: 'orizzontale' | 'verticale') {
+  const { file, width, height } = scena.orientations[orientation].image;
+  const image = approved[`../../assets/approved/${file}`]?.default;
+  if (!image) throw new Error(`corridoio-scena.json: ${orientation} image "${file}" not found in assets/approved/`);
+  if (image.width !== width || image.height !== height) {
+    throw new Error(`corridoio-scena.json: ${orientation} image is ${image.width}×${image.height}, config says ${width}×${height}`);
+  }
+  return image;
+}
+
+const PLACEHOLDER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const WALL_WIDTHS = [240, 480, 960];
+
+/** The hallway painting's sources as `<Picture>` builds them, to render with the addresses held. */
+async function heldPicture(image: ImageMetadata, sizes: string) {
+  const [avif, webp] = await Promise.all(
+    (['avif', 'webp'] as const).map((format) => getImage({ src: image, widths: WALL_WIDTHS, format })),
+  );
+  return { sizes, avif: avif.srcSet.attribute, webp: webp.srcSet.attribute, webpSrc: webp.src, width: image.width, height: image.height };
+}
+
+async function srcset(image: ImageMetadata, widths: number[], format: 'avif' | 'webp') {
+  const result = await getImage({ src: image, widths, format });
+  return { src: result.src, srcset: result.srcSet.attribute };
+}
+
+const landscape = background('orizzontale');
+const portrait = background('verticale');
+const LANDSCAPE_WIDTHS = [768, 1024, 1440, 1920, 2560, 3840];
+const PORTRAIT_WIDTHS = [480, 768, 1024, 1440, 2048];
+const sources = {
+  portraitAvif: await srcset(portrait, PORTRAIT_WIDTHS, 'avif'),
+  portraitWebp: await srcset(portrait, PORTRAIT_WIDTHS, 'webp'),
+  landscapeAvif: await srcset(landscape, LANDSCAPE_WIDTHS, 'avif'),
+  landscapeWebp: await srcset(landscape, LANDSCAPE_WIDTHS, 'webp'),
+};
+// The portrait view is zoomed (view.zoom). Half the pixels are enough: where WebGL runs, which is
+// almost everywhere, the frame is under the corridor and never seen (0.9.3-T1).
+const portraitSizes = `${Math.round(50 * scena.orientations.verticale.view.zoom)}vw`;
+const landscapeSizes = '50vw';
+
+// 0.9.3-T1 (D466): the pieces the client builds the corridor from. One size for every screen: they
+// weigh less than the painted frame they stand in for, which is only seen without WebGL or JavaScript.
+const pezzi = Object.fromEntries(
+  await Promise.all(
+    // The plaster is seen up close with a painting open: a finer quality, or its soft strokes turn into squares.
+    Object.entries({ muro, pavimento, arredi }).map(async ([nome, src]) => [`data-${nome}-src`, (await getImage({ src, format: 'webp', quality: nome === 'muro' ? 88 : 72 })).src]),
+  ),
+);
+
+const quadri = (await getCollection('quadri'))
+  // D77: paintings for sale live only on the white wall.
+  .filter((q) => q.data.pubblicato && !q.data.in_vendita)
+  .sort((a, b) => a.data.numero - b.data.numero);
+const frameCm = scena.orientations.orizzontale.hang.frameCm;
+// D74: the centre canvas scales over the published paintings' own sizes.
+const centroRange = sizeRange(quadri.map((q) => q.data), formatiTela);
+// 0.3-T7: sharper versions of each painting for the "Vedi" zoom (the wall
+// uses 240–960 px); the browser picks one from the zoomed size.
+const ZOOM_WIDTHS = [640, 960, 1280, 1920, 2560];
+const ZOOM_MAX = 2560;
+const paintings = await Promise.all(quadri.map(async (q, i) => {
+  const { titolo, dimensioni_cm, forma, immagine, alt, slug, tecnica, tela, profondita } = q.data;
+  const aspect = immagine.width / immagine.height;
+  // D105: shown whole: the photo's shape at the stated long side.
+  const shown = misureMostrate(dimensioni_cm, aspect, forma);
+  const widthCm = shown.w;
+  // Never wider than the original (no upscaling); the original's own width is the largest.
+  const widths = [...new Set([...ZOOM_WIDTHS.filter((w) => w < immagine.width), Math.min(immagine.width, ZOOM_MAX)])];
+  const zoom = await getImage({ src: immagine, widths, format: 'webp' });
+  // 0.5.6-T4b (D193): outside the starting window the wall's picture is built
+  // with its addresses held (`data-*`); the client hands them back near the camera.
+  const eager = i < 4;
+  const localWidth = Math.round(widthCm * PX_PER_CM);
+  const held = eager ? null : await heldPicture(immagine, `${localWidth}px`);
+  const { Content } = await render(q);
+  // The centre canvas's size (D74): the painting's own long side on a compressed scale.
+  const formato = matchFormato({ dimensioni_cm, forma }, formatiTela);
+  return {
+    formato: formato.id,
+    // D174: the groups the filters match on, worked out here from the same module the client uses.
+    gruppi: gruppiQuadro({ tecnica, dimensioni_cm }, filtriQuadri),
+    centroShare: paintingShare({ dimensioni_cm, forma }, centroRange, formatiTela, scena.centro.scala).toFixed(4),
+    slug,
+    Content,
+    hasStory: Boolean(q.body?.trim()),
+    meta: metadataLine(q.data, { dimensioni: t('quadro.dimensioni'), diametro: t('quadro.diametro') }),
+    sale: saleArea(q.data),
+    zoomSrc: zoom.src,
+    zoomSrcset: zoom.srcSet.attribute,
+    // D99: the number shown is the position in this room, whatever the stored `numero`.
+    posizione: i + 1,
+    titolo,
+    forma,
+    immagine,
+    alt,
+    aspect,
+    // D60, D69: how far a stretched canvas stands out from the wall.
+    profondita: tela ? (profondita ?? scena.tela.profonditaCm) : undefined,
+    larghezza: shown.w,
+    altezza: shown.h,
+    // Local (pre-perspective) width in CSS px, for the image's `sizes`.
+    localWidth,
+    eager,
+    held,
+    // D64: painting 1 (the first view and the turn's arrival) is fetched
+    // first; for another ?n= painting the client raises its priority.
+    priority: i === 0,
+  };
+}));
+const first = paintings[0];
+
+// 0.5.6-T2 (D172, D173): "Salta a…" open from the first painting, as a grid of pictures.
+const progressive = scena.saltaA.progressiveUnlock;
+const SALTA_WIDTH = 240; // the wall's smallest size: the same file, no new image
+const gruppiFiltri = gruppiFiltriOfferti(paintings.map((p) => p.gruppi));
+const mostraFiltri = gruppiFiltri.length > 0;
+
+// 0.3-T5: the background's first paint is already the resting crop. The view
+// of each orientation goes to CSS as custom properties; the CSS below turns
+// them into exactly viewBox()'s box, with no script involved.
+const sceneVars = {
+  ...viewCssVars(scena.orientations.orizzontale, 'l'),
+  ...viewCssVars(scena.orientations.verticale, 'p'),
+};
+const sceneStyle = [
+  `background: ${scena.orientations.orizzontale.gapColor}`,
+  ...Object.entries(sceneVars).map(([k, v]) => `${k}: ${v}`),
+].join('; ');
+const fallbackMs = scena.reveal.fallbackMs;
+// 0.3-T6: after the hall's turn, how long the turn's last frame may be held
+// while this page gets ready (the reveal fallback is the limit).
+const holdMs = scena.reveal.fallbackMs;
+const plaqueTemplate = t('corridoio.targhetta');
+---
+
+<BaseLayout title={t('corridoio.titolo')} fullBleed forceCollapsedNav>
+  {/* 0.3-T6: runs before the first render. After the hall's turn (flag set by
+      the hall right before it navigates) the view transition keeps the
+      turn's last frame on screen until this page shows the same resting
+      view; every other arrival skips the transition. */}
+  {/* Inline in the head, so the opt-in is known before the first render
+      even when the page's stylesheet is still loading. After the turn the old
+      page's last frame stays fully on top (the new page fully under it) for up
+      to the hold time; the client ends the transition the moment the corridor
+      shows the same resting view. */}
+  <style is:inline slot="head">
+    @view-transition {
+      navigation: auto;
+    }
+    html.corridoio-arrivo::view-transition-old(root) {
+      animation: corridoio-hold var(--corridoio-hold, 8000ms) linear both;
+    }
+    html.corridoio-arrivo::view-transition-new(root) {
+      animation: corridoio-wait var(--corridoio-hold, 8000ms) linear both;
+    }
+    @keyframes corridoio-hold {
+      from,
+      to {
+        opacity: 1;
+      }
+    }
+    @keyframes corridoio-wait {
+      from,
+      to {
+        opacity: 0;
+      }
+    }
+  </style>
+  <script is:inline slot="head" define:vars={{ holdMs }}>
+    (function () {
+      var arrivo = false;
+      try {
+        var t = Number(sessionStorage.getItem('corridoio-arrivo'));
+        sessionStorage.removeItem('corridoio-arrivo');
+        arrivo = t > 0 && Date.now() - t < 15000;
+      } catch (e) {}
+      if (arrivo) {
+        window.__corridoioArrivo = true;
+        document.documentElement.classList.add('corridoio-arrivo');
+        document.documentElement.style.setProperty('--corridoio-hold', holdMs + 'ms');
+      }
+      addEventListener('pagereveal', function (e) {
+        if (!e.viewTransition) return;
+        if (!arrivo || window.__corridoioShown) e.viewTransition.skipTransition();
+        else window.__corridoioVT = e.viewTransition;
+      });
+    })();
+  </script>
+  <div class="corridoio-page" data-corridoio style={`--reveal-ms: ${scena.reveal.fadeMs}ms`}>
+    <h1 class="visually-hidden">{t('corridoio.titolo')}</h1>
+
+    {/* Runs while the page is parsed, before the scene's first paint: with
+        JavaScript the corridor stays on its background colour until the
+        resting view is drawn (corridoio-client.mjs reveals it). The timer is
+        the safety net if that script never runs. Without JavaScript none of
+        this applies and the frame shows straight away. */}
+    <script is:inline define:vars={{ fallbackMs }}>
+      document.documentElement.classList.add('corridoio-js');
+      window.__corridoioFallback = setTimeout(function () {
+        document.documentElement.classList.add('corridoio-revealed');
+      }, fallbackMs);
+    </script>
+
+    <section class="corridoio-scene" data-corridoio-scene aria-label={t('corridoio.scena')} style={sceneStyle}>
+      <div class="corridoio-view" data-corridoio-view>
+      <picture>
+        <source media="(orientation: portrait)" type="image/avif" srcset={sources.portraitAvif.srcset} sizes={portraitSizes} />
+        <source media="(orientation: portrait)" type="image/webp" srcset={sources.portraitWebp.srcset} sizes={portraitSizes} />
+        <source type="image/avif" srcset={sources.landscapeAvif.srcset} sizes={landscapeSizes} />
+        <source type="image/webp" srcset={sources.landscapeWebp.srcset} sizes={landscapeSizes} />
+        <img
+          class="corridoio-bg"
+          data-corridoio-bg
+          src={sources.landscapeWebp.src}
+          alt={t('corridoio.alt')}
+          width={landscape.width}
+          height={landscape.height}
+          loading="eager"
+          fetchpriority="high"
+          decoding="async"
+        />
+      </picture>
+
+      <canvas class="corridoio-canvas" data-corridoio-canvas {...pezzi} aria-hidden="true"></canvas>
+
+      <div class="corridoio-wall" data-corridoio-wall>
+        {
+          paintings.map((p) => (
+            <div
+              class:list={['quadro', { 'quadro--tondo': p.forma === 'tondo', 'quadro--tela': p.profondita }]}
+              data-quadro
+              data-posizione={p.posizione}
+              data-titolo={p.titolo}
+              data-larghezza={p.larghezza}
+              data-altezza={p.altezza}
+              data-aspect={p.aspect}
+              data-forma={p.forma}
+              data-profondita={p.profondita}
+              data-slug={p.slug}
+              data-zoom-src={p.zoomSrc}
+              data-zoom-srcset={p.zoomSrcset}
+              data-formato={p.formato}
+              data-tecnica={p.gruppi.tecnica.join(' ')}
+              data-misura={p.gruppi.misura ?? undefined}
+              data-centro-share={p.centroShare}
+              aria-hidden={p === first ? undefined : 'true'}
+            >
+              {p.held ? (
+                <picture>
+                  <source data-srcset={p.held.avif} type="image/avif" sizes={p.held.sizes} />
+                  <source data-srcset={p.held.webp} type="image/webp" sizes={p.held.sizes} />
+                  <img
+                    src={PLACEHOLDER}
+                    data-src={p.held.webpSrc}
+                    data-srcset={p.held.webp}
+                    alt={p.alt}
+                    sizes={p.held.sizes}
+                    loading="lazy"
+                    decoding="async"
+                    width={p.held.width}
+                    height={p.held.height}
+                    class="quadro__img"
+                  />
+                </picture>
+              ) : (
+                <Picture
+                  class="quadro__img"
+                  src={p.immagine}
+                  alt={p.alt}
+                  widths={WALL_WIDTHS}
+                  sizes={`${p.localWidth}px`}
+                  formats={['avif', 'webp']}
+                  fallbackFormat="webp"
+                  loading="eager"
+                  fetchpriority={p.priority ? 'high' : undefined}
+                  decoding="async"
+                />
+              )}
+            </div>
+          ))
+        }
+        <PennelloDiario />
+      </div>
+
+      {/* 0.8-T8: the butterflies far enough to fly behind it (D70). */}
+      <div class="corridoio-farfalle" data-farfalle-sotto aria-hidden="true"></div>
+
+      {/* 0.3-T11: the current painting front-on in the middle (D54, D57,
+          D58), filled by the client. A pointer shortcut to "Vedi": the
+          painting's name is on the wall, and "Vedi" stays the keyboard route. */}
+      <div class="corridoio-centro" data-centro aria-hidden="true"></div>
+
+      {/* 0.3-T10: butterflies over the corridor (D40), drawn by the client
+          from the scene config's `farfalle` block; they take turns with the
+          geckos, which the client puts on the wall itself (0.3-T12). */}
+      <div class="corridoio-farfalle" data-farfalle aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <button type="button" class="corridoio-indietro hud" data-corridoio-indietro data-href="/ingresso">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" /></svg>
+      {t('corridoio.indietro')}
+    </button>
+
+    {/* 0.3-T9; top right since 0.9.2-T6 (D456). The filters are a section of its dialog (0.5.6-T2b, D189); with one on, the pill carries the count. */}
+    <button
+      type="button"
+      class="corridoio-salta hud"
+      data-salta
+      data-etichetta-filtri={mostraFiltri ? t('salta.pulsante_filtri') : undefined}
+      aria-haspopup="dialog"
+      aria-disabled="false"
+      hidden
+    >
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /></svg>
+      <span data-salta-parole>{t('salta.pulsante')}</span>
+    </button>
+
+    <dialog
+      class="quadro-zoom"
+      data-quadro-zoom
+      {...etichettePannello()}
+    >
+      <div class="quadro-zoom__painting" data-zoom-painting></div>
+      <QuadroPannello />
+    </dialog>
+
+    <SaltaMenu quadri={paintings} gruppi={gruppiFiltri} progressive={progressive} larghezza={SALTA_WIDTH} />
+
+    {/* 0.9.2-T1 (D423): beside the painting; the client sets where (--freccia-*), from the painting's own edges. */}
+    <div class="corridoio-frecce" data-corridoio-frecce>
+      <button type="button" class="corridoio-freccia corridoio-freccia--prima hud hud--freccia" data-corridoio-prev aria-label={t('corridoio.precedente')} aria-disabled="false" hidden>
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" /></svg>
+      </button>
+      <button
+        type="button"
+        class="corridoio-freccia corridoio-freccia--dopo hud hud--freccia"
+        data-corridoio-next
+        aria-label={t('corridoio.successivo')}
+        aria-disabled="false"
+        hidden={paintings.length < 2}
+      >
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" /></svg>
+      </button>
+    </div>
+
+    <div class="corridoio-controls" data-corridoio-controls>
+      <p class="visually-hidden" data-salta-annuncio data-testo={t('salta.sbloccato')} aria-live="polite"></p>
+      <p class="corridoio-targhetta hud-cartellino" data-corridoio-targhetta data-template={plaqueTemplate} aria-live="polite">
+        {first ? plaqueTemplate.replace('{numero}', String(first.posizione)).replace('{titolo}', first.titolo) : ''}
+      </p>
+      {/* 0.3-T7: what "Vedi" shows for each painting (D46, D51). */}
+      {
+        paintings.map((p) => (
+          <template data-quadro-dettagli={p.slug}>
+            <p data-meta>{p.meta}</p>
+            {p.hasStory && (
+              <div data-storia>
+                <p.Content />
+              </div>
+            )}
+            {p.sale && <span data-sale={p.sale.kind} data-prezzo={p.sale.kind === 'carrello' && p.sale.prezzo !== null ? p.sale.prezzo : undefined} />}
+          </template>
+        ))
+      }
+      <div class="corridoio-buttons">
+        <button type="button" class="corridoio-vedi hud hud--pieno" data-corridoio-vedi aria-disabled="false">{t('corridoio.vedi')}</button>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { initCorridoio } from '../lib/corridoio-client.mjs';
+
+  const root = document.querySelector('[data-corridoio]');
+  if (root instanceof HTMLElement) {
+    const corridoio = initCorridoio(root);
+    // Read by the capture scripts (scripts/corridoio-capture/); harmless otherwise.
+    (window as unknown as { __corridoio?: unknown }).__corridoio = corridoio;
+  }
+</script>
+
+<style>
+  .corridoio-page {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 480px;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .corridoio-scene {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+    /* Never scrolled, not even by the focus on the brush (0.9-T2). */
+    overflow: clip;
+  }
+
+  /* 0.8-T12: a finger moving sideways is the client's swipe; scrolling and
+     zooming the page stay the browser's. */
+  .corridoio-page:not(.corridoio-page--ingrandita) :is(.corridoio-scene, .corridoio-controls) {
+    touch-action: pan-y pinch-zoom;
+  }
+
+  /* 0.3-T5: the scene is the size container for the background's view box
+     (100cqw × 100cqh = the scene). */
+  .corridoio-scene {
+    container-type: size;
+  }
+
+  .corridoio-view {
+    position: absolute;
+    inset: 0;
+  }
+
+  /* Browsers without container query units: fill the scene like the hall
+     does (the client then places the frame on the view box itself). */
+  .corridoio-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  @media (orientation: portrait) {
+    .corridoio-bg {
+      object-fit: cover;
+    }
+  }
+
+  /* The view box of corridoio-geometry.mjs viewBox(), in CSS, from the
+     config's view (custom properties set on the scene at build time): the
+     first paint is the resting crop, with or without JavaScript. Tested
+     against viewBox() in corridoio-geometry.test.mjs. */
+  @supports (width: 1cqw) {
+    .corridoio-bg {
+      --aspect: var(--l-aspect);
+      --cover: var(--l-cover);
+      --zoom: var(--l-zoom);
+      --cx: var(--l-cx);
+      --cy: var(--l-cy);
+      --base: calc(
+        var(--cover) * max(100cqw / var(--aspect), 100cqh) + (1 - var(--cover)) * min(100cqw / var(--aspect), 100cqh)
+      );
+      --h: calc(var(--zoom) * var(--base));
+      --w: calc(var(--h) * var(--aspect));
+      inset: auto;
+      width: var(--w);
+      height: var(--h);
+      left: calc(clamp(min(0px, 100cqw - var(--w)), 50cqw - var(--cx) * var(--w), 0px) + max(0px, (100cqw - var(--w)) / 2));
+      top: calc(clamp(min(0px, 100cqh - var(--h)), 50cqh - var(--cy) * var(--h), 0px) + max(0px, (100cqh - var(--h)) / 2));
+      object-fit: fill;
+    }
+
+    @media (orientation: portrait) {
+      .corridoio-bg {
+        --aspect: var(--p-aspect);
+        --cover: var(--p-cover);
+        --zoom: var(--p-zoom);
+        --cx: var(--p-cx);
+        --cy: var(--p-cy);
+      }
+    }
+  }
+
+  /* With JavaScript the corridor waits on its background colour until the
+     resting view is drawn; the client fades it in (reveal timings in the
+     scene config). The inline fallback timer adds .corridoio-revealed. */
+  :global(.corridoio-js) .corridoio-view,
+  :global(.corridoio-js) .corridoio-frecce,
+  :global(.corridoio-js) .corridoio-controls {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  :global(.corridoio-js.corridoio-revealed) .corridoio-view,
+  :global(.corridoio-js.corridoio-revealed) .corridoio-frecce,
+  :global(.corridoio-js.corridoio-revealed) .corridoio-controls {
+    opacity: 1;
+    pointer-events: auto;
+    transition: opacity var(--reveal-ms, 0ms) linear;
+  }
+
+  :global(.corridoio-js.corridoio-revealed) .corridoio-controls {
+    transition: opacity var(--reveal-ms, 0ms) linear, transform 450ms ease;
+  }
+
+  :global(.corridoio-js.corridoio-revealed) :is(.corridoio-view, .corridoio-frecce) {
+    pointer-events: none;
+  }
+
+  /* Without JavaScript the walk cannot run: show the corridor only. */
+  :global(html:not(.corridoio-js)) .corridoio-controls,
+  :global(html:not(.corridoio-js)) .corridoio-frecce,
+  :global(html:not(.corridoio-js)) :is(.corridoio-indietro, .corridoio-salta) {
+    display: none;
+  }
+
+  :global(.corridoio-js) :is(.corridoio-indietro, .corridoio-salta) {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  :global(.corridoio-js.corridoio-revealed) :is(.corridoio-indietro, .corridoio-salta) {
+    opacity: 1;
+    pointer-events: auto;
+    transition: opacity var(--reveal-ms, 0ms) linear;
+  }
+
+  /* "Indietro" (0.3-T6): top left, clear of everything else at every width. */
+  .corridoio-indietro {
+    position: absolute;
+    top: var(--space-3);
+    left: var(--space-3);
+    z-index: 2;
+    padding: 0 1.1rem 0 0.7rem;
+  }
+
+  /* The arrows beside the painting: over the scene, letting everything else through. */
+  .corridoio-frecce {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .corridoio-freccia {
+    position: absolute;
+    top: var(--freccia-y, 45%);
+    margin-top: -22px;
+  }
+
+  @media (min-width: 900px) {
+    .corridoio-freccia {
+      margin-top: -26px;
+    }
+  }
+
+  :global(.corridoio-js.corridoio-revealed) .corridoio-freccia {
+    pointer-events: auto;
+  }
+
+  .corridoio-freccia--prima {
+    right: calc(100% - var(--freccia-sinistra, 48px));
+  }
+
+  .corridoio-freccia--dopo {
+    left: var(--freccia-destra, calc(100% - 48px));
+  }
+
+  .corridoio-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: none;
+  }
+
+  .corridoio-scene--gl .corridoio-canvas {
+    display: block;
+  }
+
+  .corridoio-scene--gl .corridoio-bg {
+    opacity: 0;
+  }
+
+  .corridoio-wall {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    overflow: clip;
+    pointer-events: none;
+    visibility: hidden;
+  }
+
+  .corridoio-scene--ready .corridoio-wall {
+    visibility: visible;
+    inset: auto;
+  }
+
+  .quadro {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform-origin: 0 0;
+    visibility: hidden;
+    /* Dark-wood frame in code, lit from the right (D44). */
+    background: linear-gradient(100deg, #2a170d 0%, #4a2c1a 45%, #6b4429 100%);
+    box-shadow: -12px 16px 24px rgba(40, 22, 10, 0.38);
+    backface-visibility: hidden;
+  }
+
+  .quadro::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    box-shadow:
+      inset 0 0 0 1px rgba(0, 0, 0, 0.45),
+      inset 2px 0 3px rgba(255, 220, 180, 0.12);
+    pointer-events: none;
+    border-radius: inherit;
+  }
+
+  .quadro--tondo {
+    border-radius: 50%;
+  }
+
+  /* On a stretched canvas (D60): no wooden frame. Its edge is drawn on the
+     wall behind it by the client. */
+  .quadro--tela {
+    background: none;
+  }
+
+  .quadro--tela::after {
+    box-shadow: none;
+  }
+
+  .corridoio-wall :global(.quadro-bordo) {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform-origin: 0 0;
+    visibility: hidden;
+  }
+
+  .corridoio-wall :global(.quadro-bordo--tondo) {
+    border-radius: 50%;
+  }
+
+  .quadro :global(picture),
+  .quadro :global(img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .quadro :global(img) {
+    object-fit: cover;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.3);
+  }
+
+  .quadro--tondo :global(img) {
+    border-radius: 50%;
+  }
+
+  .corridoio-scene--ready .corridoio-wall.corridoio-wall--open {
+    overflow: visible;
+  }
+
+  .corridoio-wall--ghost {
+    z-index: 1;
+  }
+
+  /* Geckos (0.3-T12): on the wall beside the paintings, laid onto it with a
+     matrix3d like them; their parts turn about their joints. */
+  .corridoio-wall :global(.geco) {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100px;
+    height: 100px;
+    transform-origin: 0 0;
+    will-change: transform;
+    pointer-events: none;
+    backface-visibility: hidden;
+  }
+
+  .corridoio-wall :global(.geco__corpo),
+  .corridoio-wall :global(.geco__parte) {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50px 50px;
+    /* Each part its own layer: the gait only moves layers, nothing repaints. */
+    will-change: transform;
+  }
+
+  /* Up close in "Vedi" a gecko is one layer, drawn at its own size: nine
+     enlarged ones for each could run out of graphics memory (0.8-T8). */
+  .corridoio-wall--open :global(.geco__corpo),
+  .corridoio-wall--open :global(.geco__parte) {
+    will-change: auto;
+  }
+
+  .corridoio-wall :global(.geco__svg) {
+    position: absolute;
+    inset: 0;
+    display: block;
+    overflow: visible;
+  }
+
+  /* The centre canvas (0.3-T11): placed, sized and faded by the client. Only
+     the painting itself takes a tap, and only while fully shown. */
+  .corridoio-centro {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .corridoio-centro :global(.centro-quadro) {
+    position: absolute;
+    left: 0;
+    top: 0;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+    cursor: pointer;
+    will-change: opacity;
+    -webkit-tap-highlight-color: transparent;
+    /* The site's reduced-motion rule must not delay the per-frame fade. */
+    transition: none;
+  }
+
+  .corridoio-centro :global(.centro-quadro--tondo) {
+    border-radius: 50%;
+  }
+
+  .corridoio-centro :global(.centro-quadro__img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+
+  /* Butterflies (0.3-T10): over the paintings, never in the way. The client
+     sets each butterfly's transform; they fly in and out of the picture
+     (0.3-T12). */
+  .corridoio-farfalle {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+    pointer-events: none;
+    contain: strict;
+  }
+
+  .corridoio-farfalle :global(.farfalla) {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100px;
+    height: 100px;
+    transform-origin: 50px 50px;
+    will-change: transform;
+  }
+
+  .corridoio-farfalle :global(.farfalla__svg) {
+    position: absolute;
+    inset: 0;
+    display: block;
+    overflow: visible;
+  }
+
+  /* The wings' own layer: the beat is a scaleX about the body. */
+  .corridoio-farfalle :global(.farfalla__ali) {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50px 50px;
+    will-change: transform;
+  }
+
+  .corridoio-controls {
+    position: absolute;
+    left: 50%;
+    bottom: var(--space-3);
+    /* --controlli-su: up to the painting in the centre; the client sets it (0.9.2-T8, D463). */
+    transform: translate(-50%, calc(-1 * var(--controlli-su, 0px)));
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(0.5rem, 2vh, 1rem);
+    width: max-content;
+    max-width: calc(100% - 2 * var(--space-3));
+  }
+
+  .corridoio-buttons {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    max-width: 100%;
+  }
+
+  .corridoio-vedi {
+    min-width: 6rem;
+  }
+
+  /* While a painting is seen up close the corridor's own controls step aside. */
+  .corridoio-page--zoom .corridoio-controls,
+  .corridoio-page--zoom .corridoio-frecce,
+  .corridoio-page--zoom .corridoio-salta,
+  .corridoio-page--zoom .corridoio-indietro {
+    visibility: hidden;
+  }
+
+  /* The zoomed view (0.3-T7): a modal dialog over the scene; the painting
+     and the panel are placed by the client from the scene config. */
+  .quadro-zoom {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    max-width: none;
+    max-height: none;
+    background: transparent;
+    overflow: visible;
+    color: var(--color-text);
+  }
+
+  .quadro-zoom::backdrop {
+    background: transparent;
+  }
+
+  .quadro-zoom__painting :global(.quadro) {
+    visibility: visible;
+  }
+
+  /* "Salta a…" (0.3-T9), across from "Indietro" (0.9.2-T6): it is about the room, not
+     about the painting in the middle. */
+  .corridoio-salta {
+    position: absolute;
+    top: var(--space-3);
+    right: var(--space-3);
+    z-index: 2;
+    max-width: calc(100% - 2 * var(--space-3) - 8.5rem);
+    padding: 0 1.1rem 0 0.8rem;
+  }
+
+  .corridoio-salta span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .corridoio-salta--attesa {
+    pointer-events: none;
+  }
+
+  /* With a filter on (0.5.6-T2b, D189) the pill reads "Salta a… (4 di 12)", solid. */
+  .corridoio-salta[data-attivo='true'] {
+    --hud-fondo: var(--color-ink);
+  }
+</style>
+

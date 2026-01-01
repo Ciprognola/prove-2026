@@ -1,0 +1,646 @@
+---
+// Marina's diary (0.9, D242, ADR-018). The markup is one normal page: that is the version
+// without JavaScript and the one "Leggi tutto di seguito" shows. diario-client.mjs binds the
+// same pages into a book lying on a table, whose pages follow the finger (0.9-T1, 0.9-T17).
+import '@fontsource/caveat/latin-500.css';
+import '@fontsource/caveat/latin-700.css';
+import '../styles/libro-diario.css';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PaginaDiario from '../components/PaginaDiario.astro';
+import { pagineDiario } from '../lib/diario';
+import { t } from '../lib/strings';
+
+const pagine = await pagineDiario();
+const testi = Object.fromEntries(
+  ['copertina', 'pagina', 'pagine', 'lette', 'lette.tutte', 'leggi', 'sfoglia', 'ritorno', 'video.guarda'].map((k) => [k, t(`diario.${k}`)]),
+);
+---
+
+<BaseLayout title={t('diario.titolo')} fullBleed>
+  {/* Before the first paint, so that the normal page never flashes before the book; back to it if the script does not arrive. */}
+  <script is:inline slot="head">
+    document.documentElement.classList.add('con-diario');
+    if (location.hash === '#studio') document.documentElement.classList.add('diario-da-studio');
+    setTimeout(() => document.querySelector('[data-diario][data-pronto]') || document.documentElement.classList.remove('con-diario'), 6000);
+  </script>
+
+  <div class="diario tavolo-diario" data-diario data-testi={JSON.stringify(testi)}>
+    <div class="diario__barra">
+      <a class="diario__ritorno" href="/ingresso" data-ritorno><span aria-hidden="true">←</span> <span data-ritorno-testo>{t('diario.ritorno.ingresso')}</span></a>
+      <button type="button" class="diario__modo" data-modo>{t('diario.leggi')}</button>
+    </div>
+
+    <div class="diario__testata">
+      <h1>{t('diario.titolo')}</h1>
+      <p>{t('diario.intro')}</p>
+    </div>
+
+    <div class="diario__fila" data-fila>
+      {pagine.map((pagina) => <PaginaDiario pagina={pagina} />)}
+    </div>
+
+    <div class="diario__tavolo" data-tavolo>
+      <div class="libro libro--chiuso" data-libro>
+        <div class="libro__ombra"></div>
+        <div class="libro__segnalibro"></div>
+        <div class="libro__piatto libro__piatto--sx"></div>
+        <div class="libro__piatto libro__piatto--dx"></div>
+        <div class="libro__piede"></div>
+        <div class="libro__taglio libro__taglio--sx"></div>
+        <div class="libro__taglio libro__taglio--dx"></div>
+        <div class="faccia faccia--sinistra faccia--chiusa" data-bianca aria-hidden="true"></div>
+        <div class="faccia risguardo faccia--chiusa" data-risguardo aria-hidden="true"></div>
+        <div class="faccia risguardo faccia--chiusa" data-risguardo-fine aria-hidden="true"></div>
+        <div class="libro__velo" data-velo></div>
+        <div class="copertina" data-copertina>
+          <div class="copertina__titolo">
+            <p aria-hidden="true">{t('diario.titolo')}</p>
+            <p>{t('diario.copertina.nome')}</p>
+          </div>
+          <button type="button" class="copertina__apri" data-apri>{t('diario.apri')}</button>
+        </div>
+        <div class="copertina-retro" data-copertina-retro hidden><div class="faccia faccia--sinistra risguardo"></div></div>
+      </div>
+    </div>
+
+    <nav class="diario__comandi" aria-label={t('diario.pagine.etichetta')}>
+      <button type="button" data-indietro>{t('diario.indietro')}</button>
+      <div class="diario__punto">
+        <p data-conto aria-live="polite"></p>
+        <div class="diario__segni" data-segni aria-hidden="true">{pagine.map(() => <span />)}</div>
+        <p class="diario__lette" data-lette></p>
+        <button type="button" class="diario__salto" data-da-leggere hidden>{t('diario.da_leggere')}</button>
+      </div>
+      <button type="button" class="diario__avanti" data-avanti>{t('diario.avanti')}</button>
+    </nav>
+  </div>
+</BaseLayout>
+
+<script>
+  import { initDiario } from '../lib/diario-client.mjs';
+
+  const root = document.querySelector<HTMLElement>('.diario[data-diario]');
+  if (root) initDiario(root);
+</script>
+
+{/* Global: the script wraps the pages and copies them into the sheet that turns. `.con-diario`: the script is there; `.diario--fila`: everything on one page. */}
+<style is:global>
+  .diario {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .diario__barra {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: 8px var(--space-3) 0;
+  }
+
+  .diario__ritorno,
+  .diario__modo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    min-height: 44px;
+    padding: 0 0.85rem;
+    border: 0;
+    border-radius: 22px;
+    background: rgb(244 240 237 / 0.94);
+    box-shadow: 0 2px 6px rgb(20 6 2 / 0.4);
+    font: 600 1rem/1.2 var(--font-sans);
+    color: var(--color-wood);
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .diario :is(a, button):focus-visible {
+    outline-color: var(--color-glow);
+  }
+
+  .diario__testata {
+    width: min(42rem, 100% - 2 * var(--space-3));
+    margin: var(--space-4) auto 0;
+    color: #fff;
+    font-size: 1.25rem;
+    text-shadow: 0 1px 4px rgb(20 6 2 / 0.8);
+  }
+
+  .diario__testata h1 {
+    margin: 0;
+    font: 700 3.4rem/1 'Caveat', cursive;
+    color: #fff;
+  }
+
+  .diario__testata p {
+    margin: var(--space-2) 0 0;
+  }
+
+  .diario__fila {
+    width: min(42rem, 100% - 2 * var(--space-3));
+    margin: var(--space-4) auto;
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .diario__fila .pagina-diario {
+    padding: var(--space-4) clamp(1.25rem, 6%, 2.75rem);
+    background: #f3e5c8 url('../../assets/placeholders/diario-carta.webp') center / 100% 100%;
+    box-shadow: 0 8px 18px rgb(20 8 4 / 0.45);
+    scroll-margin-top: 72px;
+  }
+
+  .diario__modo,
+  .diario__tavolo,
+  .diario__comandi {
+    display: none;
+  }
+
+  .con-diario .diario__modo {
+    display: inline-flex;
+  }
+
+  .con-diario .diario:not(.diario--fila) .diario__fila {
+    display: none;
+  }
+
+  .con-diario .diario:not(.diario--fila) .diario__testata {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .con-diario .diario:not(.diario--fila) .diario__tavolo {
+    flex: 1;
+    display: block;
+    position: relative;
+    min-height: 23rem;
+    overflow: hidden;
+    touch-action: pan-y pinch-zoom;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: grab;
+  }
+
+  [data-gira] .diario__tavolo {
+    cursor: grabbing;
+  }
+
+  .diario:not([data-pronto]) .libro {
+    visibility: hidden;
+  }
+
+  .faccia--chiusa {
+    visibility: hidden;
+  }
+
+  .faccia--lontana {
+    display: none;
+  }
+
+  /* The shade a sheet casts on the pages under it. */
+  .libro__velo {
+    position: absolute;
+    z-index: 4;
+    top: 0;
+    left: 50%;
+    width: 50%;
+    height: 100%;
+    opacity: 0;
+    pointer-events: none;
+    transform-origin: 0 50%;
+    background: linear-gradient(90deg, rgb(30 10 3 / 0.7), rgb(30 10 3 / 0.45) 62%, transparent);
+  }
+
+  .foglio {
+    position: absolute;
+    z-index: 5;
+    width: 0;
+    transform-style: preserve-3d;
+    transform-origin: 0 100%;
+    pointer-events: none;
+  }
+
+  .striscia {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    transform-origin: 0 50%;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+
+  .striscia__lato {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    overflow: hidden;
+    transform-origin: 0 50%;
+  }
+
+  .striscia__pagina {
+    position: absolute;
+    top: 0;
+    height: 100%;
+  }
+
+  /* Named from the sheet down, to win over .faccia's own place in the book. */
+  .foglio .striscia__pagina > *,
+  .foglio .foglio__retro,
+  .foglio .foglio__retro > * {
+    position: absolute;
+    inset: 0;
+    width: auto;
+    height: auto;
+  }
+
+  .striscia__ombra {
+    position: absolute;
+    inset: 0;
+    will-change: transform;
+  }
+
+  /* Thin paper: the print of the other side shows through a little. */
+  .faccia--traspare {
+    transform: scaleX(-1);
+    background: none;
+    opacity: 0.13;
+    filter: blur(0.6px);
+  }
+
+  .faccia .pagina-diario {
+    position: relative;
+    z-index: 2;
+    height: 100%;
+    padding: clamp(22px, 7%, 44px) clamp(24px, 9%, 48px) clamp(18px, 5%, 30px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* Here too: a page that scrolls would take the drag for itself. */
+    touch-action: pan-y pinch-zoom;
+  }
+
+  .faccia--sinistra .pagina-diario {
+    padding-right: clamp(28px, 11%, 60px);
+  }
+
+  .faccia--destra .pagina-diario {
+    padding-left: clamp(28px, 11%, 60px);
+  }
+
+  .striscia .pagina-diario {
+    overflow: hidden;
+  }
+
+  .faccia .pagina-diario > * {
+    flex-shrink: 0;
+  }
+
+  /* An address that names the page's title must not scroll it to the edge. */
+  .faccia .pagina-diario h2 {
+    scroll-margin-top: 6rem;
+  }
+
+  /* More to read below: the last lines fade, and an arrow says so. */
+  .faccia--continua::after {
+    content: '↓' / '';
+    display: grid;
+    place-items: end center;
+    padding-bottom: 10px;
+    font: 600 1.5rem/1.2 var(--font-sans);
+    color: #7a2b26;
+    position: absolute;
+    z-index: 3;
+    inset: auto 0 0;
+    height: 78px;
+    pointer-events: none;
+    background: linear-gradient(transparent, #efdfbe 62%);
+  }
+
+  .copertina,
+  .copertina-retro {
+    position: absolute;
+    z-index: 3;
+    top: calc(-1 * var(--bordo));
+    bottom: calc(-1 * var(--bordo));
+    left: 50%;
+    right: calc(-1 * var(--bordo));
+    background: #6f2422 url('../../assets/placeholders/diario-cuoio.webp') center / 100% 100%;
+  }
+
+  .copertina {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(1.25rem, 6vh, 3rem);
+    border-radius: 3px 8px 8px 3px;
+    box-shadow: inset 0 0 0 1px rgb(40 8 6 / 0.55), inset 0 1px 2px 1px rgb(255 190 150 / 0.28);
+  }
+
+  /* The hinge along the spine. */
+  .copertina::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(90deg, rgb(30 6 4 / 0.6), rgb(255 180 140 / 0.16) 2.5%, transparent 5%, rgb(20 4 2 / 0.5) 7%, rgb(255 180 140 / 0.14) 8.4%, transparent 11%);
+  }
+
+  .copertina::after {
+    content: '';
+    position: absolute;
+    inset: 8px 8px 8px 12%;
+    border: 44px solid transparent;
+    border-image: url('../../assets/placeholders/diario-cornice-oro.svg') 40 / 44px stretch;
+    pointer-events: none;
+  }
+
+  .copertina__titolo {
+    z-index: 1;
+    margin-left: 9%;
+    padding: 1rem 0.5rem;
+    text-align: center;
+    color: #ecc67a;
+    text-shadow: 0 1px 1px rgb(30 6 4 / 0.9), 0 -1px 0 rgb(255 236 190 / 0.25);
+  }
+
+  .copertina p {
+    margin: 0;
+    font: 700 clamp(3.2rem, 9vmin, 4.6rem) / 0.95 'Caveat', cursive;
+    text-wrap: balance;
+  }
+
+  .copertina p + p {
+    margin-top: 0.5rem;
+    font-size: 2.1rem;
+    font-weight: 500;
+  }
+
+  .copertina__apri {
+    z-index: 1;
+    margin-left: 9%;
+    min-height: 52px;
+    padding: 0 var(--space-4);
+    border: 1.5px solid #d9ad5b;
+    border-radius: 26px;
+    background: rgb(50 12 10 / 0.6);
+    color: #fbe9c4;
+    font: 600 1.125rem var(--font-sans);
+    cursor: pointer;
+  }
+
+  .copertina-retro .faccia {
+    inset: var(--bordo) 0 var(--bordo) var(--bordo);
+    width: auto;
+    height: auto;
+  }
+
+  .con-diario .diario__comandi {
+    display: grid;
+    grid-template-columns: 1fr minmax(8rem, 20rem) 1fr;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 72px;
+    padding: 0 var(--space-3) 10px;
+  }
+
+  .diario__comandi > button {
+    min-width: 6.5rem;
+    min-height: 52px;
+    padding: 0 var(--space-3);
+    border: 0;
+    border-radius: 26px;
+    background: rgb(244 240 237 / 0.94);
+    box-shadow: 0 2px 6px rgb(20 6 2 / 0.4);
+    color: var(--color-wood);
+    font: 600 1.125rem var(--font-sans);
+    cursor: pointer;
+  }
+
+  .diario__comandi > [data-indietro] {
+    justify-self: end;
+  }
+
+  .diario__comandi > .diario__avanti {
+    justify-self: start;
+    background: var(--color-wood);
+    color: #fff;
+  }
+
+  .diario__comandi > button[aria-disabled='true'] {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .diario__punto {
+    padding: 5px 12px 6px;
+    border-radius: 14px;
+    background: rgb(244 240 237 / 0.94);
+    box-shadow: 0 2px 6px rgb(20 6 2 / 0.4);
+    text-align: center;
+    line-height: 1.2;
+  }
+
+  .diario__punto p {
+    margin: 0;
+  }
+
+  .diario__lette {
+    font-size: 0.9375rem;
+  }
+
+  .diario__segni {
+    display: flex;
+    gap: 3px;
+    margin: 4px 0;
+  }
+
+  .diario__segni span {
+    flex: 1;
+    height: 6px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--color-wood) 22%, var(--color-paper));
+  }
+
+  .diario__segni .letta {
+    background: #8a2f2a;
+  }
+
+  .diario__segni .aperta {
+    box-shadow: 0 0 0 2px var(--color-paper), 0 0 0 3.5px #b98a3c;
+  }
+
+  /* In place of the count, and as tall, so the book does not move; the area to touch is larger. */
+  .diario__salto {
+    position: relative;
+    height: 24px;
+    margin: 0 auto -6px;
+    padding: 0 var(--space-2);
+    border: 0;
+    background: none;
+    color: var(--color-wood);
+    font: 600 0.9375rem/1.2 var(--font-sans);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .diario__salto:not([hidden]) {
+    display: block;
+  }
+
+  .diario__salto::after {
+    content: '';
+    position: absolute;
+    inset: -4px -12px -14px;
+  }
+
+  /* With room at the sides the table takes the whole height and the buttons lie beside the book. */
+  @media (min-width: 1100px) {
+    .con-diario .diario:not(.diario--fila) .diario__barra {
+      position: absolute;
+      z-index: 6;
+      inset: 0 0 auto;
+      pointer-events: none;
+    }
+
+    .con-diario .diario:not(.diario--fila) .diario__comandi {
+      position: absolute;
+      z-index: 6;
+      inset: 0;
+      grid-template-columns: 1fr 18rem 1fr;
+      padding: 0 var(--space-4) 8px;
+      pointer-events: none;
+    }
+
+    .diario__barra > *,
+    .diario__comandi > button,
+    .diario__salto {
+      pointer-events: auto;
+    }
+
+    .con-diario .diario:not(.diario--fila) [data-indietro] {
+      justify-self: start;
+    }
+
+    .con-diario .diario:not(.diario--fila) .diario__avanti {
+      justify-self: end;
+    }
+
+    .con-diario .diario:not(.diario--fila) .diario__punto {
+      align-self: end;
+    }
+  }
+
+  /* On one page: the way back and what has been read stay in view. */
+  .con-diario .diario--fila .diario__barra {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    padding-bottom: 8px;
+  }
+
+  .con-diario .diario--fila .diario__comandi {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    display: flex;
+    justify-content: center;
+    min-height: 0;
+  }
+
+  .diario--fila .diario__comandi > button,
+  .diario--fila [data-conto],
+  .diario--fila .diario__salto {
+    display: none;
+  }
+
+  .diario--fila .diario__punto {
+    width: min(24rem, 100%);
+  }
+
+  /* A print lands on the page, then its colours spread like a wash (D242). */
+  @property --stesa {
+    syntax: '<percentage>';
+    inherits: false;
+    initial-value: 140%;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .con-diario [data-scopri] {
+      opacity: 0;
+    }
+
+    .con-diario [data-scopri].scoperta {
+      opacity: 1;
+      transition: opacity 0.45s ease calc(var(--turno, 0) * 0.5s);
+    }
+
+    .con-diario [data-scopri] img {
+      --stesa: 0%;
+      -webkit-mask-image: radial-gradient(circle at 38% 42%, #000 calc(var(--stesa) - 26%), transparent var(--stesa));
+      mask-image: radial-gradient(circle at 38% 42%, #000 calc(var(--stesa) - 26%), transparent var(--stesa));
+    }
+
+    .con-diario [data-scopri].scoperta img {
+      --stesa: 140%;
+      transition: --stesa 1.6s ease-out calc(var(--turno, 0) * 0.5s + 0.2s);
+    }
+
+    /* From the studio the book is already lying there: its ink appears. */
+    .diario-da-studio .pagina-diario,
+    .diario-da-studio :is(.diario__barra, .diario__comandi) {
+      animation: diario-inchiostro 0.7s ease-out both;
+    }
+  }
+
+  @keyframes diario-inchiostro {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .diario__ritorno,
+    .diario__modo {
+      padding: 0 0.7rem;
+      font-size: 0.875rem;
+    }
+
+    .diario__barra {
+      padding: 6px var(--space-2) 0;
+    }
+
+    .con-diario .diario__comandi {
+      grid-template-columns: auto 1fr auto;
+      gap: var(--space-2);
+      padding-inline: var(--space-2);
+    }
+
+    .diario__comandi > button {
+      min-width: 5.4rem;
+      padding: 0 var(--space-2);
+      font-size: 1.0625rem;
+    }
+
+    .faccia .pagina-diario {
+      gap: 12px;
+      padding-bottom: 20px;
+    }
+
+    .faccia .pagina-diario h2 {
+      font-size: 2.2rem;
+    }
+
+    .faccia .pagina-diario__prova {
+      font-size: 0.8125rem;
+    }
+  }
+</style>

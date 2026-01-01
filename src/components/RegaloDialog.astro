@@ -1,0 +1,357 @@
+---
+// The gift box (0.8-T3, 0.9.2-T7, D147, D168, D308, D460): the buyer opens it when the
+// painting has arrived, from the request or from the saved painting. Mounted once by
+// BaseLayout, empty until regalo-client.mjs opens it. The box is drawn here, in flat colours
+// (a gradient inside a closed dialog would not show in the copy on the request page), a
+// placeholder until the final asset. `davanti` is the whole closed box.
+import { t, tPrefisso } from '../lib/strings';
+
+const pallini = Array.from({ length: 5 }, (_, riga) => Array.from({ length: riga % 2 ? 7 : 8 }, (__, i) => [41 + i * 23 + (riga % 2 ? 11.5 : 0), 116 + riga * 21])).flat().filter(([x]) => x < 101 || x > 139);
+---
+
+<dialog class="regalo" data-regalo data-regalo-testi={JSON.stringify(tPrefisso('regalo.'))} aria-labelledby="regalo-titolo">
+  <form method="dialog" class="regalo__testa">
+    <h2 id="regalo-titolo" class="regalo__titolo" data-regalo-titolo tabindex="-1">{t('regalo.titolo')}</h2>
+    <button class="regalo__chiudi" aria-label={t('regalo.chiudi')}>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+    </button>
+  </form>
+  <div class="regalo__scena" data-regalo-scena>
+    <div class="regalo__luce" data-parte="luce"></div>
+    <svg class="regalo__scatola" data-parte="dietro" viewBox="0 0 240 240" aria-hidden="true" focusable="false">
+      <path class="regalo__interno" d="M30 102 L48 82 H192 L210 102 Z"></path>
+      <path class="regalo__ombra" d="M30 102 L48 82 H192 L210 102 V112 H30 Z"></path>
+    </svg>
+    <div class="regalo__quadro" data-parte="quadro"><img class="regalo__immagine" data-regalo-immagine alt="" hidden /></div>
+    <div class="regalo__pacco" data-regalo-pacco role="img" aria-label={t('regalo.pacco')}>
+      <svg class="regalo__scatola" data-parte="davanti" viewBox="0 0 240 240" aria-hidden="true" focusable="false">
+        <ellipse class="regalo__ombra" data-parte="terra" cx="120" cy="222" rx="104" ry="9"></ellipse>
+        <g data-parte="scatola">
+          <path class="regalo__carta" d="M30 100 H210 V216 Q210 222 204 222 H36 Q30 222 30 216 Z"></path>
+          {pallini.map(([cx, cy], i) => <circle class={i % 3 ? 'regalo__pallino' : 'regalo__pallino regalo__pallino--foglia'} cx={cx} cy={cy} r={i % 3 ? 3 : 4} />)}
+          <path class="regalo__nastro" d="M106 100 H134 V222 H106 Z"></path>
+          <path class="regalo__luccica" d="M111 100 H115 V222 H111 Z"></path>
+          <path class="regalo__ombra" d="M186 100 H210 V216 Q210 222 204 222 H186 Z M30 100 H210 V112 H30 Z"></path>
+        </g>
+        <g data-parte="coperchio">
+          <path class="regalo__carta regalo__carta--chiara" d="M22 80 L44 60 H196 L218 80 Z"></path>
+          <path class="regalo__nastro" d="M104 80 L108 60 H132 L136 80 Z"></path>
+          <path class="regalo__carta" d="M22 80 H218 V103 Q218 107 214 107 H26 Q22 107 22 103 Z"></path>
+          <path class="regalo__nastro" d="M104 80 H136 V107 H104 Z"></path>
+          <path class="regalo__luccica" d="M22 80 H218 V83 H22 Z"></path>
+          <path class="regalo__ombra" d="M192 80 H218 V103 Q218 107 214 107 H192 Z"></path>
+          <g class="regalo__fiocco">
+            <path d="M116 64 C108 74 92 76 80 90 L93 88 L98 98 C106 86 116 80 122 68 Z"></path>
+            <path d="M124 64 C132 74 148 76 160 90 L147 88 L142 98 C134 86 124 80 118 68 Z"></path>
+            <path d="M120 60 C104 22 60 16 58 42 C56 68 96 72 120 60 Z"></path>
+            <path d="M120 60 C136 22 180 16 182 42 C184 68 144 72 120 60 Z"></path>
+            <path class="regalo__piega" d="M114 57 C100 40 82 34 73 41 M126 57 C140 40 158 34 167 41"></path>
+            <rect x="109" y="50" width="22" height="20" rx="7"></rect>
+          </g>
+        </g>
+      </svg>
+    </div>
+    <div class="regalo__coriandoli" data-regalo-coriandoli aria-hidden="true"></div>
+  </div>
+  <p class="regalo__testo" data-regalo-testo role="status">{t('regalo.testo')}</p>
+  <button type="button" class="regalo__scarta" data-regalo-scarta>{t('regalo.scarta')}</button>
+  <button type="button" class="regalo__ancora" data-regalo-ancora hidden>{t('regalo.ancora')}</button>
+</dialog>
+
+<style is:global>
+  .regalo {
+    margin: auto;
+    padding: var(--space-3);
+    width: min(36rem, calc(100% - 2 * var(--space-2)));
+    max-width: none;
+    max-height: calc(100dvh - 2 * var(--space-2));
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+    background: var(--color-bg);
+    color: var(--color-text);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .regalo[open] {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .regalo::backdrop {
+    background: color-mix(in srgb, var(--color-ink) 55%, transparent);
+  }
+
+  .regalo__testa {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    align-self: stretch;
+  }
+
+  .regalo__titolo {
+    margin: 0;
+    font-size: 1.375rem;
+    overflow-wrap: anywhere;
+  }
+
+  .regalo__titolo:focus {
+    outline: none;
+  }
+
+  .regalo__chiudi {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-text);
+    cursor: pointer;
+  }
+
+  .regalo__chiudi svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+
+  /* Room for the box and for the painting above it; a painting already opened takes only its own. */
+  .regalo__scena {
+    --proporzione: 1;
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 100%;
+    min-height: min(20rem, 55dvh);
+  }
+
+  .regalo__scena--sola {
+    min-height: 0;
+  }
+
+  /* As large as the dialog and the screen's height allow, in the painting's own proportion. */
+  .regalo__quadro {
+    width: min(100%, 55dvh * var(--proporzione));
+    aspect-ratio: var(--proporzione);
+  }
+
+  .regalo__immagine {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .regalo__scena--tondo .regalo__immagine {
+    border-radius: 50%;
+  }
+
+  .regalo [hidden] {
+    display: none;
+  }
+
+  .regalo__scena--chiusa .regalo__quadro,
+  .regalo__scena:not(.regalo__scena--chiusa, .regalo__scena--apre) .regalo__scatola,
+  .regalo__scena:not(.regalo__scena--apre) :is(.regalo__luce, [data-parte='dietro']) {
+    visibility: hidden;
+  }
+
+  .regalo__scatola {
+    display: block;
+    width: 100%;
+    overflow: visible;
+  }
+
+  .regalo__pacco,
+  .regalo__scena > .regalo__scatola {
+    position: absolute;
+    bottom: 5%;
+    left: 50%;
+    width: min(78%, 20rem, 42dvh);
+    translate: -50% 0;
+  }
+
+  .regalo__scena--chiusa .regalo__pacco {
+    cursor: pointer;
+  }
+
+  .regalo__scatola :is(g, ellipse) {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+  }
+
+  .regalo__scatola [data-parte='coperchio'] {
+    transform-origin: 50% 70%;
+  }
+
+  .regalo__carta {
+    fill: var(--color-surface);
+  }
+
+  .regalo__carta--chiara {
+    fill: color-mix(in srgb, var(--color-surface) 65%, var(--color-paper));
+  }
+
+  .regalo__pallino {
+    fill: var(--color-paper);
+  }
+
+  .regalo__pallino--foglia {
+    fill: color-mix(in srgb, var(--color-leaf) 65%, var(--color-paper));
+  }
+
+  .regalo__nastro,
+  .regalo__fiocco {
+    fill: var(--color-accent);
+  }
+
+  .regalo__fiocco {
+    stroke: color-mix(in srgb, var(--color-accent) 65%, var(--color-ink));
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+
+  .regalo__fiocco .regalo__piega {
+    fill: none;
+  }
+
+  .regalo__interno {
+    fill: color-mix(in srgb, var(--color-terracotta) 60%, var(--color-ink));
+  }
+
+  .regalo__ombra {
+    fill: var(--color-ink);
+    opacity: 0.14;
+  }
+
+  .regalo__luccica {
+    fill: #ffffff;
+    opacity: 0.28;
+  }
+
+  /* The warm light that comes out with the painting. */
+  .regalo__luce {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(130%, 34rem);
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--color-glow) 75%, transparent), transparent 65%);
+    pointer-events: none;
+  }
+
+  .regalo__coriandoli {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .regalo__coriandoli span {
+    position: absolute;
+    left: 50%;
+    width: 9px;
+    height: 13px;
+    margin: -6px -4px;
+    border-radius: 2px;
+    background: var(--colore);
+    opacity: 0;
+  }
+
+  /* Nothing thrown in the air may make the window scroll. */
+  .regalo--apre {
+    overflow: hidden;
+  }
+
+  .regalo__scarta,
+  .regalo__testo {
+    transition: opacity 200ms;
+  }
+
+  .regalo.regalo--apre :is(.regalo__scarta, .regalo__testo) {
+    opacity: 0;
+  }
+
+  /* An arrived box asks to be opened: a small shake now and then. */
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.regalo__dondola, .regalo__scena--chiusa) .regalo__scatola [data-parte='scatola'],
+    :is(.regalo__dondola, .regalo__scena--chiusa) .regalo__scatola [data-parte='coperchio'] {
+      animation: regalo-dondola 3.6s ease-in-out infinite;
+    }
+  }
+
+  .regalo__dondola {
+    cursor: pointer;
+  }
+
+  @keyframes regalo-dondola {
+    0%,
+    72%,
+    100% {
+      transform: none;
+    }
+    76% {
+      transform: rotate(-1.6deg);
+    }
+    81% {
+      transform: rotate(1.6deg) translateY(-1%);
+    }
+    86% {
+      transform: rotate(-1deg);
+    }
+    91% {
+      transform: rotate(0.6deg);
+    }
+  }
+
+  .regalo__testo {
+    margin: 0;
+    text-align: center;
+  }
+
+  .regalo__scarta {
+    min-height: 48px;
+    padding: var(--space-2) var(--space-4);
+    border: 0;
+    border-radius: 0.25rem;
+    background: var(--color-accent);
+    color: var(--color-paper);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .regalo__scarta:disabled {
+    opacity: 0.7;
+    cursor: progress;
+  }
+
+  .regalo__ancora {
+    min-height: 44px;
+    padding: 0 var(--space-2);
+    border: 0;
+    background: none;
+    color: var(--color-wood);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  :is(.regalo__scarta, .regalo__ancora, .regalo__chiudi):focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+</style>
