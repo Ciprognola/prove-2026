@@ -1,0 +1,12 @@
+{
+  "provvisorio": true,
+  "nota": "0.9.1-T10, D404: INVENTED prices, to be replaced here with the real ones asked at the post office or the carrier; then set \"provvisorio\" to false. Nothing else has to change. Marina always ships by priority service, so there is one price list. \"prezzi\": € for one parcel up to each weight of \"fasceKg\"; over the last weight, \"kgInPiu\" € for each kg more. The weight that counts is the larger of the real one and the one of the size: length × width × thickness in cm / \"divisore\". Paintings have no weight in their files, so the real one is estimated: \"kgAlMetroQuadro\" (canvas and frame) plus \"imballoKg\". \"bordoCm\": what the packing adds on each side; \"spessoreCm\": the thickness of a packed painting.",
+  "pacco": { "kgAlMetroQuadro": 5, "imballoKg": 1, "bordoCm": 5, "spessoreCm": 10, "divisore": 5000 },
+  "fasceKg": [2, 5, 10, 20, 30],
+  "zone": {
+    "italia": { "paesi": ["IT", "SM", "VA"], "prezzi": [12, 15, 19, 26, 35], "kgInPiu": 1.5 },
+    "vicina": { "paesi": ["AT", "BE", "DE", "ES", "FR", "HR", "LU", "MC", "NL", "SI"], "prezzi": [22, 28, 36, 50, 68], "kgInPiu": 2.5 },
+    "unione": { "paesi": ["AX", "BG", "CY", "CZ", "DK", "EE", "FI", "GR", "HU", "IE", "LT", "LV", "MT", "PL", "PT", "RO", "SE", "SK"], "prezzi": [26, 34, 44, 62, 84], "kgInPiu": 3 },
+    "fuori": { "paesi": ["AD", "AL", "BA", "CH", "FO", "GB", "GG", "GI", "IM", "IS", "JE", "LI", "MD", "ME", "MK", "NO", "RS", "UA", "XK"], "prezzi": [34, 45, 60, 88, 120], "kgInPiu": 4.5 }
+  }
+}

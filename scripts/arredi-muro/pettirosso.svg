@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 190">
+  <defs>
+    <linearGradient id="pettirosso-d" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#8a6b52"/><stop offset="1" stop-color="#574033"/></linearGradient>
+    <radialGradient id="pettirosso-c" cx="45%" cy="20%" r="80%"><stop offset="0" stop-color="#a08064"/><stop offset="1" stop-color="#755844"/></radialGradient>
+    <radialGradient id="pettirosso-r" cx="30%" cy="30%" r="80%"><stop offset="0" stop-color="#e98a50"/><stop offset=".7" stop-color="#d0683a"/><stop offset="1" stop-color="#b65531"/></radialGradient>
+    <linearGradient id="pettirosso-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d5638"/><stop offset="1" stop-color="#54291f"/></linearGradient>
+    <filter id="pettirosso-s"><feGaussianBlur stdDeviation="2.200"/></filter>
+    <filter id="pettirosso-o" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6"/></filter>
+    <clipPath id="pettirosso-k"><path id="pettirosso-b" d="M60 72c6-18 24-24 42-22 18 4 24 16 28 32 4 13 14 22 24 32l30 24-10 7-36-10c-12 10-28 14-44 12-26-3-42-22-42-44 0-12 3-22 8-31z"/></clipPath>
+    <clipPath id="pettirosso-t"><ellipse cx="90" cy="60" rx="32" ry="30"/></clipPath>
+  </defs>
+  <g data-strato="mensola">
+    <path d="M92 152v26l8 0 22-26z" fill="#54291f"/>
+    <rect x="24" y="144" width="150" height="11" rx="2" fill="url(#pettirosso-l)"/>
+    <path d="M26 145.500h146" stroke="#b57b55" stroke-width="2" opacity=".8"/>
+  </g>
+  <g data-strato="corpo">
+    <path d="M93 134v11M107 134v11M87 145h12M101 145h12" stroke="#6b4433" stroke-width="3.200" stroke-linecap="round"/>
+    <g transform="translate(0 -10)">
+    <use href="#pettirosso-b" fill="url(#pettirosso-d)"/>
+    <g clip-path="url(#pettirosso-k)">
+      <path d="M44 60c14-10 44-12 56 0 8 12 8 28 0 42-12 18-36 20-52 8z" fill="url(#pettirosso-r)" filter="url(#pettirosso-s)"/>
+      <path d="M50 106c16 14 44 10 60-6 0 24-10 44-34 46-20 0-30-16-26-40z" fill="#efe0cc" filter="url(#pettirosso-s)"/>
+    </g>
+    <path d="M100 80c18 0 36 16 50 40-22 4-42-2-50-14-4-9-4-18 0-26z" fill="#6a4f3e"/>
+    <path d="M106 87c12 5 26 16 36 31M104 96c10 6 20 13 28 22" stroke="#9f8068" stroke-width="2.400" fill="none" stroke-linecap="round"/>
+    </g>
+  </g>
+  <g data-strato="testa">
+    <g transform="translate(0 -10)">
+    <path d="M61 57l-19 7 19 6z" fill="#4a3327"/>
+    <ellipse cx="90" cy="60" rx="32" ry="30" fill="url(#pettirosso-c)"/>
+    <g clip-path="url(#pettirosso-t)"><path d="M52 52c12-10 34-8 42 2 6 12 6 24 0 40H52z" fill="url(#pettirosso-r)" filter="url(#pettirosso-s)"/></g>
+    <circle cx="78" cy="55" r="5" fill="#1d120d"/><circle cx="76.500" cy="53.300" r="1.600" fill="#fff"/>
+    </g>
+  </g>
+</svg>

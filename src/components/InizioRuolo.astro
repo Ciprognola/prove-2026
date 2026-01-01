@@ -1,0 +1,39 @@
+---
+// The first page of one role (0.9.5-T1): the one next step, then a tile for each of
+// that person's jobs with one number. The role's own script fills it: nothing
+// private is written here. `riga`: a line that never changes.
+import '../styles/area-comune.css';
+import { ICONE } from '../lib/area-icone';
+import { t, tPrefisso } from '../lib/strings';
+
+interface Props {
+  ruolo: 'artista' | 'gestore';
+  tessere: { id: string; numero?: number; riga?: string }[];
+  /** What the role's script needs besides the texts. */
+  dati?: Record<string, unknown>;
+}
+
+const { ruolo, tessere, dati = {} } = Astro.props;
+const testi = { ...tPrefisso('area.inizio.'), ...tPrefisso('area.gestisci.') };
+---
+
+<div class="ges" data-inizio={ruolo} data-testi={JSON.stringify(testi)} data-dati={JSON.stringify(dati)} data-area-ruoli={ruolo} hidden>
+  <div role="alert" data-g="errore" hidden>
+    <p>{t('area.inizio.errore')}</p>
+    <button type="button" class="ges__link" data-g="riprova">{t('area.riprova')}</button>
+  </div>
+  <section aria-label={t('area.inizio.passo')} data-g="passi"></section>
+  <ul class="ges__tessere">
+    {tessere.map(({ id, numero, riga }) => (
+      <li>
+        <a class="ges__tessera" href={`/area-artista/${id}`} data-g={`tessera-${id}`}>
+          <span class="ges__segno"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d={ICONE[id]} /></svg></span>
+          <strong>{t(`area.${id}.titolo`)}</strong>
+          <b data-g={`n-${id}`}>{numero}</b>
+          <span data-g={`riga-${id}`}>{riga}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+  <slot />
+</div>

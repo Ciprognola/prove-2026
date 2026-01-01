@@ -1,0 +1,290 @@
+---
+// Marina's letters to who signed up (0.8-T6, D311): written here, read as they will
+// arrive, tried on herself, then sent. No data in the page: lettere-client.mjs asks
+// for it once the role is confirmed.
+import AreaArtistaLayout from '../../layouts/AreaArtistaLayout.astro';
+import { RUOLI_AREA_ARTISTA } from '../../lib/area-artista.mjs';
+import { OGGETTO_MAX, TESTO_MAX } from '../../lib/novita-email.mjs';
+import { t, tPrefisso } from '../../lib/strings';
+
+const testi = { ...tPrefisso('area.newsletter.'), ...tPrefisso('email.novita.lettera.'), ...tPrefisso('email.veste.') };
+---
+
+<AreaArtistaLayout titolo={t('area.newsletter.titolo')}>
+  <div class="lettere" data-lettere data-testi={JSON.stringify(testi)}>
+    <p class="messaggio" data-messaggio role="status" tabindex="-1"></p>
+
+    <p data-vista="attesa" role="status">{t('area.newsletter.carico')}</p>
+    <div data-vista="non-letto" hidden>
+      <p>{t('area.newsletter.non_letto')}</p>
+      <button type="button" class="pulsante" data-tocca="riprova">{t('area.riprova')}</button>
+    </div>
+
+    <div data-vista="elenco" hidden>
+      <button type="button" class="pulsante" data-tocca="nuova">{t('area.newsletter.nuova')}</button>
+      <dl class="scheda numeri">
+        <div>
+          <dt>{t('area.newsletter.iscritti')}</dt>
+          <dd data-iscritti></dd>
+        </div>
+        <div>
+          <dt>{t('area.newsletter.cuori')}</dt>
+          <dd data-cuori></dd>
+          <dd class="nota">{t('area.newsletter.cuori_nota')}</dd>
+        </div>
+      </dl>
+      <section class="scheda" data-bozze-vista aria-labelledby="lettere-bozze">
+        <h2 id="lettere-bozze">{t('area.newsletter.bozze')}</h2>
+        <ul data-bozze></ul>
+      </section>
+      <section class="scheda" aria-labelledby="lettere-inviate">
+        <h2 id="lettere-inviate">{t('area.newsletter.inviate')}</h2>
+        <ul data-inviate></ul>
+        <p data-inviate-nessuna>{t('area.newsletter.inviate_nessuna')}</p>
+      </section>
+    </div>
+
+    <form class="scheda" data-vista="scrivi" data-modulo novalidate hidden>
+      {/* Hers tell, his sell (0.9.5-T1). */}
+      {RUOLI_AREA_ARTISTA.map((ruolo) => (
+        <div data-area-ruoli={ruolo} hidden>
+          <h2>{t(`area.newsletter.scrivi.${ruolo}`)}</h2>
+          <p>{t(`area.newsletter.scrivi.${ruolo}.idee`)}</p>
+        </div>
+      ))}
+      <label for="lettera-oggetto">{t('area.newsletter.oggetto')}</label>
+      <input id="lettera-oggetto" name="oggetto" type="text" maxlength={OGGETTO_MAX} autocomplete="off" aria-describedby="lettera-oggetto-aiuto" />
+      <p class="nota" id="lettera-oggetto-aiuto">{t('area.newsletter.oggetto_aiuto')}</p>
+      <label for="lettera-testo">{t('area.newsletter.lettera')}</label>
+      <textarea id="lettera-testo" name="testo" rows="14" maxlength={TESTO_MAX} aria-describedby="lettera-testo-aiuto"></textarea>
+      <p class="nota" id="lettera-testo-aiuto">{t('area.newsletter.lettera_aiuto')}</p>
+      <div class="pulsanti">
+        <button type="submit" class="pulsante">{t('area.newsletter.leggi')}</button>
+        <button type="button" class="link" data-tocca="salva">{t('area.newsletter.salva')}</button>
+        <button type="button" class="link" data-tocca="torna">{t('area.newsletter.torna')}</button>
+      </div>
+    </form>
+
+    <section class="scheda" data-vista="anteprima" aria-labelledby="lettere-anteprima" hidden>
+      <h2 id="lettere-anteprima" data-anteprima-titolo tabindex="-1">{t('area.newsletter.anteprima')}</h2>
+      <p data-anteprima-oggetto></p>
+      <iframe class="foglio" data-anteprima-testo sandbox="" title={t('area.newsletter.anteprima')}></iframe>
+      <p data-lenta></p>
+      <p data-nessuno hidden>{t('area.newsletter.errore.nessuno')}</p>
+      <div class="pulsanti">
+        <button type="button" class="pulsante pulsante--secondario" data-tocca="prova">{t('area.newsletter.prova')}</button>
+        <button type="button" class="pulsante" data-tocca="invia" data-invia></button>
+        <button type="button" class="link" data-tocca="modifica">{t('area.newsletter.modifica')}</button>
+        <button type="button" class="link" data-tocca="torna">{t('area.newsletter.torna')}</button>
+      </div>
+      <div class="domanda" data-domanda role="group" aria-labelledby="lettere-domanda" hidden>
+        <p id="lettere-domanda">{t('area.newsletter.domanda')}</p>
+        <div class="pulsanti">
+          <button type="button" class="pulsante" data-tocca="conferma" data-conferma>{t('area.newsletter.conferma')}</button>
+          <button type="button" class="link" data-tocca="annulla">{t('area.newsletter.annulla')}</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</AreaArtistaLayout>
+
+<script>
+  import { initLettere } from '../../lib/lettere-client.mjs';
+
+  initLettere();
+</script>
+
+<style is:global>
+  /* Global: the list is built by the script. Everything is under .lettere. */
+  .lettere [hidden] {
+    display: none !important;
+  }
+
+  .lettere .scheda {
+    max-width: 48rem;
+    margin: var(--space-3) 0 0;
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: 0.75rem;
+    background: var(--area-scheda);
+  }
+
+  .lettere .scheda > p:last-child {
+    margin-bottom: 0;
+  }
+
+  .lettere .numeri {
+    display: flex;
+    gap: var(--space-3);
+  }
+
+  .lettere .numeri > div {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .lettere dt {
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+  }
+
+  .lettere dd {
+    margin: 0;
+  }
+
+  .lettere dd:not(.nota) {
+    font-size: 2rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .lettere h2 {
+    margin: 0 0 var(--space-2);
+    font-size: 1.25rem;
+  }
+
+  .lettere h2:focus {
+    outline: none;
+  }
+
+  .lettere p {
+    margin: 0 0 var(--space-3);
+  }
+
+  .lettere p:empty {
+    display: none;
+  }
+
+  .lettere .messaggio {
+    padding: var(--space-3);
+    border-left: 4px solid var(--color-leaf);
+    background: color-mix(in srgb, var(--color-leaf) 12%, var(--color-paper));
+    font-weight: 600;
+  }
+
+  .lettere .messaggio[data-tono='errore'] {
+    border-left-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 10%, var(--color-paper));
+  }
+
+  .lettere label {
+    display: block;
+    margin-bottom: var(--space-1);
+    font-weight: 600;
+  }
+
+  .lettere :is(input, textarea) {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 42rem;
+    min-height: 44px;
+    padding: var(--space-2);
+    border: 1px solid var(--color-wood);
+    border-radius: 0.25rem;
+    background: #fff;
+    color: var(--color-text);
+    font: inherit;
+  }
+
+  .lettere .nota {
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+  }
+
+  .lettere .foglio {
+    max-width: 42rem;
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+    width: 100%;
+    height: min(70vh, 44rem);
+    background: #fff;
+  }
+
+  .lettere .domanda {
+    max-width: 42rem;
+    margin-top: var(--space-3);
+    padding: var(--space-3);
+    border: 2px solid var(--color-accent);
+    border-radius: 0.5rem;
+  }
+
+  .lettere .pulsanti {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .lettere .pulsante,
+  .lettere .link {
+    min-height: 44px;
+    border: 0;
+    border-radius: 0.25rem;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .lettere .pulsante {
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-accent);
+    color: var(--color-paper);
+  }
+
+  .lettere .pulsante--secondario {
+    border: 1px solid var(--color-wood);
+    background: transparent;
+    color: var(--color-wood);
+  }
+
+  .lettere .link {
+    padding: 0;
+    background: none;
+    color: var(--color-wood);
+    text-decoration: underline;
+  }
+
+  .lettere button:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  .lettere ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .lettere li {
+    padding: var(--space-2) 0;
+  }
+
+  .lettere li + li {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .lettere li strong {
+    display: block;
+    margin-bottom: var(--space-1);
+  }
+
+  .lettere li .link {
+    margin-right: var(--space-4);
+  }
+
+  .lettere summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--color-wood);
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .lettere :is(input, textarea, button, summary):focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+</style>
