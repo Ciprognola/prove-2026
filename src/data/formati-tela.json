@@ -1,0 +1,13 @@
+{
+  "provvisorio": true,
+  "nota": "D9 open: replace with the artist's real canvases",
+  "predefinito": "medio",
+  "formati": [
+    { "id": "piccolo", "nome": "Piccolo", "larghezzaCm": 30, "altezzaCm": 40, "forma": "rettangolare" },
+    { "id": "medio", "nome": "Medio", "larghezzaCm": 50, "altezzaCm": 70, "forma": "rettangolare" },
+    { "id": "grande", "nome": "Grande", "larghezzaCm": 80, "altezzaCm": 100, "forma": "rettangolare" },
+    { "id": "orizzontale", "nome": "Orizzontale", "larghezzaCm": 100, "altezzaCm": 70, "forma": "rettangolare" },
+    { "id": "verticale", "nome": "Verticale", "larghezzaCm": 70, "altezzaCm": 100, "forma": "rettangolare" },
+    { "id": "tondo", "nome": "Tondo", "larghezzaCm": 50, "altezzaCm": 50, "forma": "tondo" }
+  ]
+}

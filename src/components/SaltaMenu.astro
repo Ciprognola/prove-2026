@@ -1,0 +1,580 @@
+---
+// "Salta a…" (0.3-T9, D47): the room's paintings as a grid of pictures
+// (0.5.6-T2, D173) with the filters above it (D189). Shared since 0.6-T8 by "I
+// miei quadri" and the white wall (D201). One button per painting; the client
+// (salta-a-client.mjs) sets its state (current, or locked while the
+// progressive unlock is on) when the menu opens. The picture is the smallest
+// size the room already uses (`larghezza`), so it costs no new file.
+import { Picture } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import { t } from '../lib/strings';
+import type { GruppoFiltri } from '../lib/quadri-testi';
+
+interface Props {
+  quadri: { slug: string; posizione: number; titolo: string; forma: string; larghezza: number; altezza: number; immagine: ImageMetadata }[];
+  gruppi: GruppoFiltri[];
+  progressive: boolean;
+  larghezza: number;
+}
+
+const { quadri, gruppi, progressive, larghezza } = Astro.props;
+const mostraFiltri = gruppi.length > 0;
+// 0.5.6-T2b (D189): the texts the client needs for the filter section.
+const filtriDati = mostraFiltri
+  ? {
+      'data-pulsante': t('filtri.pulsante'),
+      'data-pulsante-attivi': t('filtri.pulsante_attivi'),
+      'data-mostra': t('filtri.mostra'),
+      'data-mostra-uno': t('filtri.mostra_uno'),
+      'data-nessuno': t('filtri.nessuno'),
+      'data-annuncio': t('filtri.annuncio'),
+      'data-annuncio-uno': t('filtri.annuncio_uno'),
+    }
+  : {};
+---
+
+<dialog class="salta-menu" data-salta-menu aria-labelledby="salta-menu-titolo" {...filtriDati}>
+  <div class="salta-menu__panel">
+    <h2 class="salta-menu__titolo" id="salta-menu-titolo" data-salta-titolo tabindex="-1">{t('salta.dialogo')}</h2>
+    <p class="salta-menu__spiegazione">{progressive ? t('salta.spiegazione') : t('salta.spiegazione_libera')}</p>
+    {
+      mostraFiltri && (
+        <div class="salta-menu__filtri">
+          <button type="button" class="salta-menu__filtri-apri" data-filtri-apri aria-expanded="false" aria-controls="salta-menu-filtri">
+            {t('filtri.pulsante')}
+          </button>
+          <div class="salta-menu__filtri-sezione" id="salta-menu-filtri" data-filtri-sezione hidden>
+            <h3 class="salta-menu__filtri-titolo">{t('filtri.dialogo')}</h3>
+            <p class="salta-menu__spiegazione">{t('filtri.spiegazione')}</p>
+            <div class="filtri-menu__gruppi">
+              {gruppi.map((g) => (
+                <fieldset class="filtri-menu__gruppo">
+                  <legend class="filtri-menu__gruppo-titolo">{g.titolo}</legend>
+                  <div class="filtri-menu__chips">
+                    {g.opzioni.map((o) => (
+                      <label class="filtri-menu__chip">
+                        <input type="checkbox" data-filtri-gruppo={g.id} data-filtri-id={o.id} data-nome={o.nome} />
+                        <span>{o.etichetta}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              ))}
+            </div>
+            <p class="visually-hidden" data-filtri-stato aria-live="polite"></p>
+            <div class="filtri-menu__azioni">
+              <button type="button" class="filtri-menu__mostra" data-filtri-mostra></button>
+              <button type="button" class="filtri-menu__azzera" data-filtri-azzera hidden>
+                {t('filtri.azzera')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )
+    }
+    <ol class="salta-menu__lista" role="list" data-salta-lista>
+      {
+        quadri.map((p) => {
+          const vars = (key: string) => t(key).replace('{numero}', String(p.posizione)).replace('{titolo}', p.titolo);
+          return (
+            <li class="salta-menu__voce" data-salta-voce data-slug={p.slug} data-posizione={p.posizione} data-state={progressive ? 'locked' : 'seen'}>
+              <button
+                type="button"
+                class="salta-menu__scelta"
+                data-salta-scelta
+                aria-label={vars('salta.voce')}
+                data-label={vars('salta.voce')}
+                data-label-attuale={vars('salta.voce_attuale')}
+                data-label-bloccata={progressive ? vars('salta.voce_bloccata') : undefined}
+              >
+                <span class="salta-menu__tessera">
+                  <span class:list={['salta-menu__quadro', { 'salta-menu__quadro--tondo': p.forma === 'tondo' }]} style={`--aspect: ${(p.larghezza / p.altezza).toFixed(4)}`}>
+                    <Picture
+                      src={p.immagine}
+                      alt=""
+                      widths={[larghezza]}
+                      sizes={`${larghezza}px`}
+                      formats={['avif', 'webp']}
+                      fallbackFormat="webp"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    <span class="salta-menu__numero" aria-hidden="true">{p.posizione}</span>
+                    <span class="salta-menu__qui" data-salta-qui aria-hidden="true" hidden>{t('salta.qui')}</span>
+                  </span>
+                  {progressive && (
+                    <svg class="salta-menu__lucchetto" data-salta-chiusa viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false">
+                      <rect x="5" y="11" width="14" height="10" rx="2" />
+                      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                    </svg>
+                  )}
+                </span>
+                <span class="salta-menu__nome" aria-hidden="true">{p.titolo}</span>
+              </button>
+            </li>
+          );
+        })
+      }
+    </ol>
+    {mostraFiltri && <p class="salta-menu__nessuno" data-salta-nessuno hidden>{t('filtri.nessuno')}</p>}
+    <button type="button" class="salta-menu__chiudi" data-salta-chiudi>{t('quadro.chiudi')}</button>
+  </div>
+</dialog>
+
+<style>
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* The menu (D173): a modal dialog that grows to the screen; the grid of
+     pictures scrolls inside it. */
+  .salta-menu {
+    width: min(72rem, calc(100vw - 2 * var(--space-3)));
+    max-width: none;
+    max-height: min(90dvh, calc(100dvh - 2 * var(--space-3)));
+    padding: 0;
+    border: 0;
+    border-radius: 0.6rem;
+    background: var(--color-paper);
+    color: var(--color-text);
+    box-shadow: 0 10px 30px rgba(40, 22, 10, 0.3);
+    overflow: hidden;
+  }
+
+  .salta-menu[open] {
+    display: flex;
+  }
+
+  .salta-menu::backdrop {
+    background: rgba(40, 22, 10, 0.35);
+  }
+
+  .salta-menu__panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    width: 100%;
+    min-height: 0;
+    padding: var(--space-4) var(--space-4) var(--space-3);
+    box-sizing: border-box;
+  }
+
+  .salta-menu__titolo {
+    margin: 0;
+    font-size: 1.35rem;
+    line-height: 1.25;
+    outline: none;
+  }
+
+  .salta-menu__spiegazione {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+
+  /* Two columns on a phone, four from 601 px, five from 1100 px. */
+  .salta-menu__lista {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin: var(--space-2) calc(-1 * var(--space-2)) 0;
+    padding: 0 var(--space-2);
+    list-style: none;
+  }
+
+  @media (min-width: 601px) {
+    .salta-menu__lista {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 1100px) {
+    .salta-menu__lista {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+  }
+
+  .salta-menu__voce {
+    min-width: 0;
+  }
+
+  .salta-menu__scelta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    width: 100%;
+    height: 100%;
+    padding: 0.4rem;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: center;
+    cursor: pointer;
+  }
+
+  .salta-menu__scelta:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-surface) 45%, transparent);
+  }
+
+  /* Where the visitor is, and a painting not yet seen while the progressive
+     unlock is on: marked, not selectable. */
+  .salta-menu__scelta:disabled {
+    cursor: default;
+  }
+
+  .salta-menu__voce[data-state='current'] .salta-menu__scelta {
+    background: color-mix(in srgb, var(--color-surface) 60%, transparent);
+    box-shadow: inset 0 0 0 3px var(--color-ink);
+  }
+
+  /* The picture, whole: the tile (square on a phone, 4:3 from 601 px) is a size
+     container and the picture takes the largest box of its own shape that fits
+     it (a tondo stays round). */
+  .salta-menu__tessera {
+    position: relative;
+    display: grid;
+    place-items: center;
+    container-type: size;
+    aspect-ratio: 1;
+    padding: 0.3rem;
+    box-sizing: border-box;
+    border-radius: 0.4rem;
+    background: color-mix(in srgb, var(--color-surface) 35%, var(--color-paper));
+  }
+
+  @media (min-width: 601px) {
+    .salta-menu__tessera {
+      aspect-ratio: 4 / 3;
+    }
+  }
+
+  .salta-menu__quadro {
+    position: relative;
+    width: min(100cqw, calc(100cqh * var(--aspect, 1)));
+    aspect-ratio: var(--aspect, 1);
+  }
+
+  .salta-menu__quadro :global(picture),
+  .salta-menu__quadro :global(img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .salta-menu__quadro :global(img) {
+    object-fit: cover;
+    box-shadow: 0 0 0 1px rgba(40, 22, 10, 0.35);
+  }
+
+  .salta-menu__quadro--tondo :global(img) {
+    border-radius: 50%;
+  }
+
+  /* The room number on the picture's top-left corner: a dark, translucent
+     backing with light text, readable on any picture (ink at 85 % over a
+     white picture is still 6:1 against the paper text). */
+  .salta-menu__numero {
+    position: absolute;
+    top: 0.25rem;
+    left: 0.25rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.75rem;
+    height: 1.75rem;
+    padding: 0 0.35rem;
+    box-sizing: border-box;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-ink) 85%, transparent);
+    color: var(--color-paper);
+    font-weight: 600;
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .salta-menu__qui {
+    position: absolute;
+    left: 50%;
+    bottom: 0.3rem;
+    transform: translateX(-50%);
+    padding: 0.1rem 0.6rem;
+    border-radius: 999px;
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .salta-menu__qui[hidden] {
+    display: none;
+  }
+
+  /* The title under the picture: two lines at most. */
+  .salta-menu__nome {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 2.6em;
+    font-size: 0.95rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .salta-menu__voce[data-state='current'] .salta-menu__nome {
+    font-weight: 600;
+  }
+
+  /* A painting not yet seen (progressive unlock on): a lock, no picture, no title. */
+  .salta-menu__lucchetto {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    color: var(--color-text-muted);
+  }
+
+  .salta-menu__lucchetto[hidden] {
+    display: none;
+  }
+
+  .salta-menu__voce[data-state='locked'] .salta-menu__quadro :global(picture),
+  .salta-menu__voce[data-state='locked'] .salta-menu__nome {
+    visibility: hidden;
+  }
+
+  .salta-menu__chiudi {
+    align-self: flex-start;
+    min-height: 44px;
+    margin-top: var(--space-2);
+    padding: 0 1.1rem;
+    border: 2px solid var(--color-ink);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--color-ink);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .salta-menu button:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .salta-menu button.salta-menu__scelta:focus-visible {
+    outline-offset: -3px;
+  }
+
+  /* The filters (0.5.6-T2, D174, D188; inside "Salta a…" since 0.5.6-T2b,
+     D189): a disclosure under the intro, closed by default, with checkbox
+     chips at least 44 px high. With the section open the whole panel scrolls
+     (grid included), so nothing of it is cut off on a phone. */
+  .salta-menu__filtri {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    flex: none;
+  }
+
+  /* D190: a chevron after the label (drawn here, so the client can keep
+     rewriting the label's text): down when closed, up when open. The label
+     ellipsises inside the right padding; the chevron never does. */
+  .salta-menu__filtri-apri {
+    position: relative;
+    align-self: flex-start;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 0 2.6rem 0 1.1rem;
+    overflow: hidden;
+    border: 2px solid var(--color-ink);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--color-ink);
+    font: inherit;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .salta-menu__filtri-apri::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: 1.1rem;
+    width: 0.55rem;
+    height: 0.55rem;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: translateY(-70%) rotate(45deg);
+    transition: transform 150ms ease;
+  }
+
+  .salta-menu__filtri-apri[aria-expanded='true']::after {
+    transform: translateY(-30%) rotate(-135deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .salta-menu__filtri-apri::after {
+      transition: none;
+    }
+  }
+
+  .salta-menu__filtri-apri[aria-expanded='true'] {
+    background: color-mix(in srgb, var(--color-surface) 60%, transparent);
+  }
+
+  .salta-menu__filtri-sezione {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 2px solid color-mix(in srgb, var(--color-ink) 25%, transparent);
+    border-radius: 0.5rem;
+  }
+
+  .salta-menu__filtri-sezione[hidden] {
+    display: none;
+  }
+
+  .salta-menu__filtri-titolo {
+    margin: 0;
+    font-size: 1.1rem;
+    line-height: 1.25;
+  }
+
+  .salta-menu__panel:has(.salta-menu__filtri-sezione:not([hidden])) {
+    overflow-y: auto;
+  }
+
+  .salta-menu__panel:has(.salta-menu__filtri-sezione:not([hidden])) .salta-menu__lista {
+    flex: none;
+    overflow: visible;
+  }
+
+  .salta-menu__nessuno {
+    margin: var(--space-3) 0;
+    color: var(--color-text-muted);
+    text-align: center;
+  }
+
+  .salta-menu__nessuno[hidden] {
+    display: none;
+  }
+
+  .filtri-menu__gruppi {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .filtri-menu__gruppo {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .filtri-menu__gruppo-titolo {
+    padding: 0;
+    margin-bottom: var(--space-2);
+    font-weight: 600;
+  }
+
+  .filtri-menu__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .filtri-menu__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0 1rem 0 0.8rem;
+    box-sizing: border-box;
+    border: 2px solid var(--color-ink);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  .filtri-menu__chip input {
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0;
+    accent-color: var(--color-ink);
+    cursor: pointer;
+  }
+
+  .filtri-menu__chip:has(input:checked) {
+    background: color-mix(in srgb, var(--color-surface) 60%, transparent);
+    font-weight: 600;
+  }
+
+  .filtri-menu__chip:has(input:focus-visible) {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .filtri-menu__azioni {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .filtri-menu__mostra,
+  .filtri-menu__azzera {
+    min-height: 44px;
+    padding: 0 1.1rem;
+    border: 2px solid var(--color-ink);
+    border-radius: 999px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .filtri-menu__mostra {
+    background: var(--color-ink);
+    color: var(--color-paper);
+  }
+
+  .filtri-menu__mostra:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  .filtri-menu__azzera {
+    background: transparent;
+    color: var(--color-ink);
+  }
+
+  .filtri-menu__azzera[hidden] {
+    display: none;
+  }
+
+  .salta-menu__filtri button:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+</style>
