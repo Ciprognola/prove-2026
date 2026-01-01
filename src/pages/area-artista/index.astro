@@ -1,0 +1,41 @@
+---
+// The first page of the artist area, one for each role (0.8-T11, D347; 0.9.5-T1):
+// what to do next, then that person's own jobs. The other person's are behind
+// "Altro", in the layout. The paintings written here are published ones.
+import { getCollection } from 'astro:content';
+import InizioRuolo from '../../components/InizioRuolo.astro';
+import AreaArtistaLayout from '../../layouts/AreaArtistaLayout.astro';
+import { miniatureQuadri } from '../../lib/miniature-quadri';
+import { getSiteMode } from '../../lib/site-mode';
+import { t } from '../../lib/strings';
+
+const inPreparazione = getSiteMode() === 'coming-soon';
+const quadri = inPreparazione ? [] : (await getCollection('quadri')).filter((q) => q.data.pubblicato);
+const dati = {
+  miniature: await miniatureQuadri(quadri),
+  titoli: Object.fromEntries(quadri.map((q) => [q.data.slug, q.data.titolo])),
+  vendite: Object.fromEntries(quadri.filter((q) => q.data.in_vendita).map((q) => [q.data.slug, q.data.stato])),
+};
+---
+
+<AreaArtistaLayout titolo={t('area.titolo')} saluto={t('area.saluto')}>
+  <InizioRuolo
+    ruolo="artista"
+    dati={dati}
+    tessere={[{ id: 'posta' }, { id: 'quadri' }, { id: 'diario', riga: t('area.inizio.tessera.diario') }, { id: 'dimmi', riga: t('area.inizio.tessera.dimmi') }, { id: 'newsletter' }]}
+  >
+    <section data-g="amati" aria-labelledby="inizio-amati" hidden>
+      <h2 id="inizio-amati">{t('area.inizio.amati')}</h2>
+      <div class="ges__carta"><ul class="ges__righe" data-g="amati-lista"></ul></div>
+    </section>
+  </InizioRuolo>
+  <InizioRuolo ruolo="gestore" tessere={[{ id: 'pubblicita' }, { id: 'conti' }, { id: 'visite' }, { id: 'newsletter' }]} />
+</AreaArtistaLayout>
+
+<script>
+  import { initInizioArtista } from '../../lib/inizio-artista-client.mjs';
+  import { initInizioGestore } from '../../lib/inizio-gestore-client.mjs';
+
+  initInizioArtista();
+  initInizioGestore();
+</script>
