@@ -1,0 +1,146 @@
+---
+// The three stars of the discounts (0.9-T4, D354, D385) in the header: for who is signed
+// in they open the profile; for a guest who has earned one, the popup that asks for an
+// email or, once that is done, the sign-in. Below them, the message when one is
+// unlocked. sconti-client.mjs and sconti-ospite-client.mjs show them.
+import Stelle from './Stelle.astro';
+import { t, tPrefisso } from '../lib/strings';
+
+const testi = {
+  'sconti.barra.etichetta': t('sconti.barra.etichetta'),
+  'sconti.conto': t('sconti.conto'),
+  'sconti.ospite.gia': t('sconti.ospite.gia'),
+  ...tPrefisso('sconti.nuovo.'),
+  ...tPrefisso('sconti.manca.'),
+};
+---
+
+<a href="/accedi" class="sconti-barra" data-sconti-barra data-testi={JSON.stringify(testi)} hidden>
+  <Stelle />
+  <span class="sconti-barra__percento" data-sconti-percento></span>
+</a>
+
+<button type="button" class="sconti-barra" data-sconti-ospite-apri hidden>
+  <Stelle />
+  <span class="sconti-barra__percento" data-sconti-ospite-testo></span>
+</button>
+
+<div class="sconti-nuovo" popover="manual" data-sconti-nuovo hidden>
+  <div class="sconti-nuovo__stelle"><Stelle /></div>
+  <div role="status">
+    <p class="sconti-nuovo__conto" data-sconti-nuovo-conto></p>
+    <div data-sconti-nuovo-testo></div>
+  </div>
+  <p data-sconti-nuovo-manca></p>
+  <p data-sconti-nuovo-come></p>
+  <div class="sconti-nuovo__azioni">
+    <a href="/accedi" data-sconti-nuovo-vedi></a>
+    <button type="button" data-sconti-nuovo-chiudi>{t('sconti.nuovo.chiudi')}</button>
+  </div>
+</div>
+
+<script>
+  import { initSconti } from '../lib/sconti-client.mjs';
+
+  initSconti();
+</script>
+
+<style>
+  .sconti-barra:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex: none;
+    min-height: 44px;
+    margin-left: auto;
+    padding: 0 var(--space-1);
+    border: 0;
+    background: none;
+    color: var(--color-wood);
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .sconti-barra__percento {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  button .sconti-barra__percento {
+    text-decoration: underline;
+  }
+
+  /* No room beside the menu: under the site's name, so the header stays as tall as it is. */
+  @media (max-width: 1199px) {
+    .sconti-barra:not([hidden]) {
+      --stella-lato: 1rem;
+      position: absolute;
+      left: var(--space-4);
+      bottom: 0;
+      align-items: flex-end;
+      margin: 0;
+      padding: 0 0 0.1875rem;
+      line-height: 1;
+    }
+
+    .sconti-barra__percento {
+      font-size: 0.875rem;
+    }
+  }
+
+  .sconti-nuovo {
+    position: fixed;
+    inset: 4.5rem 0 auto;
+    z-index: 90;
+    width: min(24rem, calc(100% - 2 * var(--space-3)));
+    margin: 0 auto;
+    padding: var(--space-3);
+    border: 1px solid var(--color-leaf);
+    border-radius: 0.5rem;
+    background: var(--color-paper);
+    color: var(--color-text);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  }
+
+  .sconti-nuovo p,
+  .sconti-nuovo :global(p) {
+    margin: 0 0 var(--space-2);
+  }
+
+  .sconti-nuovo__stelle {
+    --stella-lato: 2.5rem;
+    display: flex;
+    justify-content: center;
+    padding: var(--space-2) 0 var(--space-3);
+  }
+
+  .sconti-nuovo .sconti-nuovo__conto {
+    font-size: 1.125rem;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .sconti-nuovo__azioni {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .sconti-nuovo__azioni a,
+  .sconti-nuovo__azioni button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-wood);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+</style>

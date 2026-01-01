@@ -1,0 +1,122 @@
+// 0.7-T3: guest profiles and closed accounts with an open offer (D219, D220), and
+// the limit on updates of one request (D251), against a real Postgres. Same
+// throwaway database as the other files: never point it at dev or prod.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import pg from 'pg';
+import { svuota } from './svuota.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const migrationsDir = path.join(here, '..', 'migrations');
+const script = (nome) => readFileSync(path.join(here, '..', 'scripts', nome), 'utf8');
+const OSPITI = script('elimina-ospiti-scaduti.sql');
+const ACCOUNT = script('elimina-account-chiusi.sql');
+
+let admin;
+
+const quadro = (slug) => ({ slug, numero: 1, titolo: `Titolo ${slug}`, prezzo_eur: 100 });
+const invia = async (slug, { email = 'mario@example.com', utente = null, precedente = null, id = randomUUID() } = {}) =>
+  (await admin.query('select public.invia_richiesta($1, $2, $3, $4::jsonb, null, null, $5, $6) as r', [id, 'Mario', email, JSON.stringify([quadro(slug)]), utente, precedente])).rows[0].r.richiesta;
+const rispondi = async (richiesta, risposta, extra = {}) => {
+  const { id } = (await admin.query('select id from public.offerte where richiesta_id = $1', [richiesta])).rows[0];
+  await admin.query('select public.rispondi_richiesta($1, $2, null, $3::jsonb)', [randomUUID(), richiesta, JSON.stringify([{ offerta: id, risposta, ...extra }])]);
+};
+const elimina = async (sql) => Number((await admin.query(sql)).rows[0].eliminati);
+const ospiti = async () => (await admin.query('select email from public.profili_ospite order by email')).rows.map((r) => r.email);
+const invecchia = (email, giorni) =>
+  admin.query('update public.profili_ospite set ultima_offerta_il = now() - make_interval(days => $2) where email = $1', [email, giorni]);
+
+async function prova(fn) {
+  await admin.query('begin');
+  try {
+    await fn();
+  } finally {
+    await admin.query('rollback');
+  }
+}
+
+before(async () => {
+  admin = new pg.Client();
+  await admin.connect();
+  await svuota(admin);
+  await admin.query('drop schema if exists auth cascade');
+  await admin.query('create schema auth');
+  await admin.query("create table auth.users (id uuid primary key, email text, raw_app_meta_data jsonb not null default '{}')");
+  for (const [ruolo, opzioni] of [['anon', ''], ['authenticated', ''], ['service_role', 'bypassrls']]) {
+    const { rowCount } = await admin.query('select 1 from pg_roles where rolname = $1', [ruolo]);
+    if (rowCount === 0) await admin.query(`create role ${ruolo} nologin noinherit ${opzioni}`);
+  }
+  await admin.query('grant usage on schema public to anon, authenticated, service_role');
+  for (const file of readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort()) {
+    await admin.query(readFileSync(path.join(migrationsDir, file), 'utf8'));
+  }
+});
+
+after(async () => {
+  await svuota(admin);
+  await admin.query('drop schema if exists auth cascade');
+  await admin.end();
+});
+
+test('a guest profile goes 30 days after its last offer, unless an offer is still open', async () => {
+  await prova(async () => {
+    const rifiutata = await invia('a', { email: 'rifiutata@example.com' });
+    await rispondi(rifiutata, 'rifiutata', { testo: 'No' });
+    const recente = await invia('b', { email: 'recente@example.com' });
+    await rispondi(recente, 'rifiutata', { testo: 'No' });
+    await invia('c', { email: 'attesa@example.com' });
+    const pagabile = await invia('d', { email: 'pagabile@example.com' });
+    await rispondi(pagabile, 'accettata');
+    const scaduta = await invia('e', { email: 'scaduta@example.com' });
+    await rispondi(scaduta, 'accettata');
+    await admin.query("update public.offerte set riservata_fino = now() - interval '30 days', pagabile_fino = now() - interval '1 minute' where quadro = 'e'");
+    const pagata = await invia('f', { email: 'pagata@example.com' });
+    await rispondi(pagata, 'accettata');
+    await rispondi(pagata, 'pagata');
+    for (const chi of ['rifiutata', 'attesa', 'pagabile', 'scaduta', 'pagata']) await invecchia(`${chi}@example.com`, 31);
+    await invecchia('recente@example.com', 29);
+
+    assert.equal(await elimina(OSPITI), 3);
+    assert.deepEqual(await ospiti(), ['attesa@example.com', 'pagabile@example.com', 'recente@example.com']);
+    const { rows } = await admin.query('select email, ospite_id from public.purchase_requests where id = $1', [rifiutata]);
+    assert.deepEqual(rows[0], { email: 'rifiutata@example.com', ospite_id: null }, 'the request stays');
+    assert.equal(await elimina(OSPITI), 0);
+  });
+});
+
+test('an account deleted with an open offer leaves a guest profile until the offer closes (D220)', async () => {
+  await prova(async () => {
+    const [CON, SENZA, APERTO] = [randomUUID(), randomUUID(), randomUUID()];
+    for (const [id, email] of [[CON, 'Con@Example.com'], [SENZA, 'senza@example.com'], [APERTO, 'aperto@example.com']]) {
+      await admin.query('insert into auth.users (id, email) values ($1, $2)', [id, email]);
+      await admin.query('insert into public.profili (id, nome) values ($1, $2)', [id, 'Maria']);
+    }
+    await admin.query("update public.profili set chiuso_il = now() - interval '31 days' where id <> $1", [APERTO]);
+    const aperta = await invia('a', { email: 'altra@example.com', utente: CON });
+    await rispondi(await invia('b', { utente: SENZA }), 'rifiutata', { testo: 'No' });
+    await invia('c', { utente: APERTO });
+    await admin.query("update public.purchase_requests set created_at = now() - interval '40 days'");
+
+    assert.equal(await elimina(ACCOUNT), 2);
+    assert.deepEqual(await ospiti(), ['con@example.com'], 'the account email, lower case');
+    const { rows } = await admin.query('select utente_id, ospite_id is not null as ospite from public.purchase_requests where id = $1', [aperta]);
+    assert.deepEqual(rows[0], { utente_id: null, ospite: true });
+
+    assert.equal(await elimina(OSPITI), 0, 'the offer is open');
+    await rispondi(aperta, 'rifiutata', { testo: 'No' });
+    assert.equal(await elimina(OSPITI), 1);
+  });
+});
+
+test('a request can be updated 30 times, then the word `limite`', async () => {
+  await prova(async () => {
+    const primo = randomUUID();
+    const id = await invia('a', { id: primo });
+    for (let n = 0; n < 30; n += 1) assert.equal(await invia('a', { precedente: primo }), id);
+    await assert.rejects(invia('a', { precedente: primo }), (err) => err.code === 'P0001' && err.message === 'limite');
+  });
+});

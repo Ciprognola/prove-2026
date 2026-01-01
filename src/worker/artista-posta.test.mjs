@@ -1,0 +1,328 @@
+// The inbox routes (0.7-T2) over a fake Supabase and a fake Resend. The database
+// functions themselves are tested in supabase/tests/area-artista.test.mjs.
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { handleApiRequest } from './contact-handler.mjs';
+import { emailDellaRiga, rispondeDalSito } from './email-risposte.mjs';
+import { USER_ID, chiaviProva } from './account-prova.mjs';
+import { ENV_EMAIL, TESTI, conEmail, makeWaitUntil } from './testi-prova.mjs';
+
+const ID = '11111111-1111-4111-8111-111111111111';
+const RICHIESTA = '22222222-2222-4222-8222-222222222222';
+const OFFERTA = '33333333-3333-4333-8333-333333333333';
+const AVVISO = '44444444-4444-4444-8444-444444444444';
+const ORA = Date.parse('2026-12-22T04:10:00Z');
+
+const VUOTI = { p_testo: null, p_esiti: null, p_risposta: null, p_importo: null, p_oggetto: null, p_corpo: null };
+
+let chiavi;
+before(async () => {
+  chiavi = await chiaviProva();
+});
+
+const json = (dati, status = 200) => new Response(dati === undefined ? null : JSON.stringify(dati), { status });
+const rigaRisposta = (id, extra = {}) => ({
+  id,
+  creato_il: '2026-12-22T04:10:00Z',
+  tipo: 'richiesta',
+  testo: null,
+  importo_eur: null,
+  email_stato: 'da-inviare',
+  esiti: [{ offerta: OFFERTA, quadro: 'everest', titolo: 'Everest', risposta: 'accettata', importo_eur: 250, testo: null }],
+  contact_messages: null,
+  purchase_requests: { name: 'Mario', email: 'delivered@resend.dev', utente_id: null, offerte: [{ id: OFFERTA, domanda: null }] },
+  commission_requests: null,
+  ...extra,
+});
+
+/** Calls a route; `db(url, options)` answers everything but the profile. */
+async function chiama(percorso, { body, method = body ? 'POST' : 'GET', db = () => json([]), ruolo = 'artista', email = {}, env = ENV_EMAIL } = {}) {
+  const chiamate = [];
+  const base = async (url, options = {}) => {
+    const u = String(url);
+    if (u.includes('/rest/v1/profili?')) return json([{ nome: 'Marina', ruolo, chiuso_il: null }]);
+    chiamate.push({ url: decodeURIComponent(u), method: options.method ?? 'GET', body: options.body ? JSON.parse(options.body) : null });
+    return db(decodeURIComponent(u), options);
+  };
+  const posta = conEmail(base, email);
+  const attesa = makeWaitUntil();
+  const req = new Request(`https://preview.example.workers.dev/api/artista/${percorso}`, {
+    method,
+    headers: { Authorization: `Bearer ${await chiavi.token()}`, 'Content-Type': 'application/json' },
+    body: body && JSON.stringify(body),
+  });
+  const res = await handleApiRequest(req, { TARGET: 'dev', IS_COMING_SOON: false, SUPABASE_SECRET_KEY_DEV: 's', ...env }, { fetchImpl: posta.fetchImpl, jwks: chiavi.jwks, testi: TESTI, now: () => ORA, waitUntil: attesa.waitUntil });
+  await attesa.settle();
+  return { stato: res.status, dati: await res.json(), chiamate, emails: posta.emails, signs: posta.signs };
+}
+
+const risposta = (extra = {}) => ({ id: ID, tipo: 'acquisto', richiesta: RICHIESTA, testo: null, esiti: [{ offerta: OFFERTA, risposta: 'accettata' }], ...extra });
+/** A database that stores the answer and gives back `righe` when the emails are read. */
+const conRisposta = (rpc, righe = [rigaRisposta(ID)], altro = () => json([])) => (url, options) => {
+  if (url.includes('/rpc/')) return json(rpc);
+  if (url.includes('/risposte?') && options.method !== 'PATCH') return json(righe);
+  if (options.method === 'PATCH') return json(undefined, 204);
+  return altro(url, options);
+};
+
+test('a visitor reaches none of the inbox routes; the gestore reaches them (D253)', async () => {
+  for (const [percorso, body] of [['posta'], ['posta/apri', { tipo: 'acquisto', id: ID }], ['posta/rispondi', risposta()], ['posta/email', { risposta: ID }], ['posta/archivia', { tipo: 'acquisto', id: ID, archivia: true }], ['posta/spedizione', { id: ID }]]) {
+    const { stato, chiamate, emails } = await chiama(percorso, { body, ruolo: 'utente' });
+    assert.deepEqual([stato, chiamate.length, emails.length], [403, 0, 0], percorso);
+  }
+  assert.equal((await chiama('posta', { ruolo: 'gestore' })).stato, 200);
+});
+
+test('the list: one entry per request, last updated first, with open questions and stuck emails', async () => {
+  const db = (url) => {
+    if (url.includes('/contact_messages?')) return json([{ id: ID, created_at: '2026-12-21T10:00:00Z', name: 'Anna', status: 'answered', message: 'Ciao', inviate: [{ email_stato: 'errore', creato_il: '2026-12-21T11:00:00Z' }] }]);
+    if (url.includes('/purchase_requests?')) {
+      const offerta = { stato: 'inviata', domanda_chiusa_il: null };
+      return json([{ id: RICHIESTA, created_at: '2026-12-20T10:00:00Z', aggiornata_il: '2026-12-22T01:00:00Z', name: 'Mario', status: 'new', items: [{ titolo: 'Everest' }, { titolo: 'Barca' }], offerte: [{ ...offerta, titolo: 'Everest', domanda: 'Pesa?' }, { ...offerta, titolo: 'Barca', domanda: null }], inviate: [{ email_stato: 'da-inviare', creato_il: '2026-12-22T04:09:30Z' }] }]);
+    }
+    return json([]);
+  };
+  const { dati, chiamate } = await chiama('posta', { db });
+  assert.deepEqual(dati.voci.map((v) => [v.nome, v.posta, v.domande, v.emailFerma, v.sintesi]), [
+    ['Mario', 'aggiornata', 1, false, 'Everest, Barca'],
+    ['Anna', 'risposta', 0, true, 'Ciao'],
+  ]);
+  assert.equal(chiamate.filter((c) => c.url.includes('status=neq.archived')).length, 3);
+  assert.ok((await chiama('posta?archivio=1')).chiamate.every((c) => c.url.includes('status=eq.archived')));
+});
+
+test('opening marks it read before loading it, and says who else holds a painting', async () => {
+  const offerta = { id: OFFERTA, quadro: 'everest', titolo: 'Everest', stato: 'inviata' };
+  const db = (url, options) => {
+    if (options.method === 'PATCH') return json([{ id: RICHIESTA }]);
+    if (url.includes('/offerte?')) return json([{ quadro: 'everest', stato: 'accettata', riservata_fino: '2026-12-23T00:00:00Z', pagabile_fino: '2027-01-03T00:00:00Z', richiesta_id: AVVISO }]);
+    return json([{ id: RICHIESTA, created_at: '2026-12-22T00:00:00Z', name: 'Mario', email: 'm@example.com', status: 'read', items: [{ slug: 'everest', numero: 1 }], offerte: [offerta], inviate: [] }]);
+  };
+  const { dati, chiamate } = await chiama('posta/apri', { body: { tipo: 'acquisto', id: RICHIESTA }, db });
+  assert.equal(chiamate[0].method, 'PATCH');
+  assert.deepEqual(chiamate[0].body, { status: 'read' });
+  assert.match(chiamate[0].url, /status=eq\.new/);
+  assert.deepEqual([dati.nuova, dati.posta, dati.offerte[0].altre.vincolo], [true, 'da-rispondere', 'riservato']);
+  assert.equal((await chiama('posta/apri', { body: { tipo: 'acquisto', id: RICHIESTA } })).stato, 404);
+  for (const body of [{ tipo: 'altro', id: ID }, { tipo: 'acquisto', id: 'eq.1&x=1' }]) {
+    const no = await chiama('posta/apri', { body });
+    assert.deepEqual([no.stato, no.chiamate.length], [400, 0]);
+  }
+});
+
+test('a closed account: the inbox says so, and the emails do not send its owner to the profile (0.9-T8)', async () => {
+  const conProfilo = (chiuso_il) => ({ id: RICHIESTA, created_at: '2026-12-22T00:00:00Z', name: 'Mario', email: 'm@example.com', status: 'read', message: 'Ciao', utente_id: USER_ID, profili: { chiuso_il }, inviate: [] });
+  for (const [chiuso, atteso] of [[null, [true, false]], ['2026-12-22T01:00:00Z', [false, true]]]) {
+    const { dati, chiamate } = await chiama('posta/apri', { body: { tipo: 'messaggio', id: RICHIESTA }, db: (url, options) => json(options.method === 'PATCH' ? [] : [conProfilo(chiuso)]) });
+    assert.deepEqual([dati.conAccount, dati.accountChiuso], atteso);
+    assert.ok(chiamate.some((c) => c.url.includes('profili!utente_id(chiuso_il)')));
+    const riga = rigaRisposta(ID);
+    Object.assign(riga.purchase_requests, { utente_id: USER_ID, profili: { chiuso_il: chiuso } });
+    const testo = emailDellaRiga(riga, TESTI, await rispondeDalSito(riga.purchase_requests, {})).text;
+    assert.equal(testo.includes(TESTI['email.risposta.profilo']), !chiuso);
+  }
+});
+
+test('a request not linked yet: a guest who has not opened the account answers from the site too (0.9-T11)', async () => {
+  const riga = { id: RICHIESTA, created_at: '2026-12-22T00:00:00Z', name: 'Mario', email: 'm@example.com', status: 'read', message: 'Ciao', utente_id: null, inviate: [] };
+  for (const [esito, atteso] of [[json(true), true], [json(false), false], [json(null, 500), false]]) {
+    const { stato, dati, chiamate } = await chiama('posta/apri', {
+      body: { tipo: 'messaggio', id: RICHIESTA },
+      db: (url, options) => (url.endsWith('/rpc/email_con_account') ? esito : json(options.method === 'PATCH' ? [] : [riga])),
+    });
+    assert.deepEqual([stato, dati.conAccount], [200, atteso]);
+    assert.deepEqual(chiamate.at(-1).body, { p_email: 'm@example.com' });
+  }
+});
+
+test('a commission opens with its answers, the estimate and links that last an hour', async () => {
+  const riga = {
+    id: ID, created_at: '2026-12-22T00:00:00Z', name: 'Lia', email: 'l@example.com', status: 'read', stato: 'inviata', importo_eur: null, stima_eur: 150, inviate: [],
+    risposte: { forma: 'tondo', misura: 'media', tecnica: 'olio', soggetto: 'animale', perChi: 'regalo', messaggio: 'Auguri' },
+    stima: { tela: { forma: 'tondo', larghezzaCm: 40, altezzaCm: 40, base: 100 }, tecnica: { id: 'olio', supplemento: 50 }, totale: 150, da: false, provvisorio: true },
+    consegna: 'mano', cap: '00100', comune: 'Roma', entro: true, foto_path: '2026-12/a.jpg', anteprima_path: null,
+  };
+  const { dati, signs } = await chiama('posta/apri', { body: { tipo: 'commissione', id: ID }, db: (_url, o) => json(o.method === 'PATCH' ? [] : [riga]) });
+  assert.equal(signs.length, 1);
+  assert.deepEqual(JSON.parse(signs[0].options.body), { expiresIn: 3600 });
+  assert.match(dati.commissione.foto, /token=T/);
+  assert.equal(dati.commissione.anteprima, null);
+  assert.equal(dati.commissione.biglietto, 'Auguri');
+  assert.match(dati.commissione.stima, /150 €/);
+  assert.ok(dati.commissione.risposte.some(([, valore]) => valore === TESTI['dimmi.q3.animale']));
+});
+
+test('an answer is stored with its author, then one email leaves and is marked', async () => {
+  const { stato, dati, chiamate, emails } = await chiama('posta/rispondi', { body: risposta({ testo: '  Grazie  ' }), db: conRisposta({ offerte: [{ id: OFFERTA, quadro: 'everest', stato: 'accettata' }], risposte: [ID], gia: false }) });
+  assert.deepEqual([stato, dati], [200, { gia: false, email: true, avvisi: 0, avvisiFermi: 0, vetrina: true }]);
+  assert.match(chiamate[0].url, /rpc\/rispondi_con_email$/);
+  assert.deepEqual(chiamate[0].body, { ...VUOTI, p_id: ID, p_tipo: 'acquisto', p_autore: USER_ID, p_testo: 'Grazie', p_richiesta: RICHIESTA, p_esiti: [{ offerta: OFFERTA, risposta: 'accettata', testo: null }] });
+  assert.equal(emails.length, 1);
+  assert.deepEqual([emails[0].body.to, emails[0].body.reply_to, emails[0].options.headers['Idempotency-Key']], [['delivered@resend.dev'], ENV_EMAIL.EMAIL_ARTISTA, `risposta-${ID}`]);
+  assert.equal(chiamate.at(-1).body.email_stato, 'inviata');
+  assert.ok(!chiamate.some((c) => c.url.includes('modifiche_contenuti')));
+});
+
+test('a paid painting is queued as sold once, and those who missed it are told', async () => {
+  const pagata = risposta({ esiti: [{ offerta: OFFERTA, risposta: 'pagata' }] });
+  const rpc = { offerte: [{ id: OFFERTA, quadro: 'everest', stato: 'pagata' }, { id: AVVISO, quadro: 'barca', stato: 'pagata' }], risposte: [ID, AVVISO], gia: false };
+  const righe = [rigaRisposta(ID), rigaRisposta(AVVISO, { tipo: 'superata', purchase_requests: { name: 'Lia', email: 'bounced@resend.dev', utente_id: null, offerte: [] } })];
+  const { dati, chiamate, emails } = await chiama('posta/rispondi', { body: pagata, db: conRisposta(rpc, righe) });
+  assert.deepEqual([dati.avvisi, dati.avvisiFermi, dati.vetrina, emails.length], [1, 0, true, 2]);
+  const messe = chiamate.filter((c) => c.method === 'POST' && c.url.includes('/modifiche_contenuti'));
+  assert.deepEqual(messe.map((c) => c.body), [[{ autore_id: USER_ID, tipo: 'quadro', chiave: 'everest', dati: { stato: 'venduto', venduto_il: '2026-12-22' } }]]);
+
+  const ancora = await chiama('posta/rispondi', { body: pagata, db: conRisposta({ ...rpc, gia: true, risposte: [ID] }, righe.slice(0, 1), () => json([{ messo: 'venduto' }])) });
+  assert.ok(!ancora.chiamate.some((c) => c.method === 'POST' && c.url.includes('/modifiche_contenuti')));
+
+  // Sold once, put back on sale in the editor, sold again: published again.
+  const rivenduto = await chiama('posta/rispondi', { body: pagata, db: conRisposta({ ...rpc, risposte: [ID] }, righe.slice(0, 1), () => json([{ messo: 'disponibile' }])) });
+  assert.equal(rivenduto.chiamate.filter((c) => c.method === 'POST' && c.url.includes('/modifiche_contenuti')).length, 1);
+
+  const guasto = await chiama('posta/rispondi', { body: pagata, db: conRisposta(rpc, righe, () => json({}, 500)) });
+  assert.deepEqual([guasto.stato, guasto.dati.vetrina, guasto.dati.email], [200, false, true]);
+});
+
+test('an email that does not leave is marked, and never fails the answer', async () => {
+  const db = conRisposta({ offerte: [], risposte: [ID], gia: false });
+  for (const opzioni of [{ email: { resendStatus: 500 } }, { email: { resendThrows: true } }, { env: {} }]) {
+    const { stato, dati, chiamate } = await chiama('posta/rispondi', { body: risposta(), db, ...opzioni });
+    assert.deepEqual([stato, dati.email], [200, false]);
+    assert.deepEqual(chiamate.at(-1).body, { email_stato: 'errore' });
+    assert.match(chiamate.at(-1).url, /email_stato=neq\.inviata/);
+  }
+});
+
+test('sending again: only what has not left', async () => {
+  const una = await chiama('posta/email', { body: { risposta: ID }, db: conRisposta(null, [rigaRisposta(ID, { email_stato: 'errore' })]) });
+  assert.deepEqual([una.dati, una.emails.length], [{ email: true }, 1]);
+  const gia = await chiama('posta/email', { body: { risposta: ID }, db: conRisposta(null, [rigaRisposta(ID, { email_stato: 'inviata' })]) });
+  assert.deepEqual([gia.dati, gia.emails.length], [{ email: true }, 0]);
+  assert.deepEqual((await chiama('posta/email', { body: { risposta: ID } })).dati, { email: false });
+  assert.equal((await chiama('posta/email', { body: { risposta: 'x' } })).stato, 400);
+});
+
+test('a refused or wrong answer stores and sends nothing', async () => {
+  const no = await chiama('posta/rispondi', { body: risposta(), db: () => json({ code: 'P0001', message: 'riservato', details: 'everest' }, 400) });
+  assert.deepEqual([no.stato, no.dati, no.emails.length], [409, { errore: 'riservato', quadro: 'everest' }, 0]);
+  const storto = await chiama('posta/rispondi', { body: risposta({ esiti: [{ offerta: OFFERTA, risposta: 'rifiutata' }] }) });
+  assert.deepEqual([storto.stato, storto.dati, storto.chiamate.length], [400, { errore: 'testo', offerta: OFFERTA }, 0]);
+});
+
+test('commissions and plain replies use their own functions', async () => {
+  const db = conRisposta({ risposte: [ID], gia: false }, []);
+  const comm = await chiama('posta/rispondi', { body: { id: ID, tipo: 'commissione', richiesta: RICHIESTA, risposta: 'controproposta', importo_eur: 300.5, testo: null }, db });
+  assert.match(comm.chiamate[0].url, /rispondi_con_email$/);
+  assert.deepEqual(comm.chiamate[0].body, { ...VUOTI, p_id: ID, p_tipo: 'commissione', p_autore: USER_ID, p_richiesta: RICHIESTA, p_risposta: 'controproposta', p_importo: 300.5 });
+  const testo = await chiama('posta/rispondi', { body: { id: ID, tipo: 'messaggio', richiesta: RICHIESTA, testo: 'Ciao' }, db });
+  assert.match(testo.chiamate[0].url, /rispondi_con_email$/);
+  assert.deepEqual(testo.chiamate[0].body, { ...VUOTI, p_id: ID, p_autore: USER_ID, p_testo: 'Ciao', p_tipo: 'messaggio', p_richiesta: RICHIESTA });
+});
+
+test('archive and back: answered when there is an answer, a "you missed it" notice is not one', async () => {
+  const prova = (inviate, archivia) => chiama('posta/archivia', { body: { tipo: 'acquisto', id: ID, archivia }, db: (_url, o) => json(o.method === 'PATCH' ? [{ id: ID }] : [{ id: ID, inviate }]) });
+  assert.equal((await prova([], true)).chiamate.at(-1).body.status, 'archived');
+  assert.equal((await prova([{ tipo: 'richiesta' }], false)).chiamate.at(-1).body.status, 'answered');
+  assert.equal((await prova([{ tipo: 'superata' }], false)).chiamate.at(-1).body.status, 'read');
+  assert.equal((await chiama('posta/archivia', { body: { tipo: 'acquisto', id: ID, archivia: false } })).stato, 404);
+  assert.equal((await chiama('posta/archivia', { body: { tipo: 'acquisto', id: ID } })).stato, 400);
+});
+
+test('the email Marina edited is stored with the answer and leaves exactly as it is (D290)', async () => {
+  const email = { oggetto: 'Il tuo Everest', corpo: 'Caro Mario,\n\nè tuo. {nome}' };
+  const riga = rigaRisposta(ID, { oggetto: email.oggetto, corpo: email.corpo });
+  const { chiamate, emails } = await chiama('posta/rispondi', { body: risposta({ email }), db: conRisposta({ offerte: [], risposte: [ID], gia: false }, [riga]) });
+  assert.deepEqual([chiamate[0].body.p_oggetto, chiamate[0].body.p_corpo], [email.oggetto, email.corpo]);
+  assert.deepEqual([emails[0].body.subject, emails[0].body.text.split('\n\n--\n')[0]], [email.oggetto, email.corpo]);
+  const no = await chiama('posta/rispondi', { body: risposta({ email: { oggetto: '', corpo: 'x' } }) });
+  assert.deepEqual([no.stato, no.dati, no.chiamate.length], [400, { errore: 'email_vuota' }, 0]);
+});
+
+test('a payment to check is marked and brings the request back up (D292)', async () => {
+  const riga = (id, created_at, offerta) => ({ id, created_at, name: 'Mario', status: 'answered', items: [], offerte: [{ titolo: 'Everest', stato: 'accettata', ...offerta }], inviate: [] });
+  const db = (url) => json(url.includes('/purchase_requests?') ? [riga(ID, '2026-12-21T10:00:00Z', {}), riga(RICHIESTA, '2026-12-01T10:00:00Z', { pagamento_il: '2026-12-22T01:00:00Z' })] : []);
+  const { dati } = await chiama('posta', { db });
+  assert.deepEqual(dati.voci.map((v) => [v.id, v.pagamento, v.posta]), [[RICHIESTA, true, 'da-completare'], [ID, false, 'risposta']]);
+});
+
+// ---- Shipments and the address (0.8-T2, D307, D343) ----
+
+const passo = (extra = {}) => ({ id: ID, tipo: 'acquisto', richiesta: RICHIESTA, offerte: [OFFERTA], modo: 'spedizione', stato: 'spedita', corriere: 'brt', codice: 'X1', ...extra });
+
+test('a step is stored with its author; the email leaves as she edited it, and none when she asks for none', async () => {
+  const email = { oggetto: 'Partito', corpo: 'Ciao Mario' };
+  const riga = rigaRisposta(ID, { tipo: 'spedizione', oggetto: email.oggetto, corpo: email.corpo });
+  const con = await chiama('posta/spedizione', { body: passo({ email }), db: conRisposta({ gia: false, risposta: ID }, [riga]) });
+  assert.deepEqual([con.stato, con.dati, con.emails.length, con.emails[0].body.text.split('\n\n--\n')[0]], [200, { gia: false, email: true }, 1, 'Ciao Mario']);
+  assert.match(con.chiamate[0].url, /rpc\/aggiorna_spedizione$/);
+  assert.deepEqual(con.chiamate[0].body, { p_id: ID, p_autore: USER_ID, p_tipo: 'acquisto', p_richiesta: RICHIESTA, p_offerte: [OFFERTA], p_modo: 'spedizione', p_stato: 'spedita', p_corriere: 'brt', p_codice: 'X1', p_link: null, p_oggetto: 'Partito', p_corpo: 'Ciao Mario' });
+  const senza = await chiama('posta/spedizione', { body: passo(), db: conRisposta({ gia: false, risposta: null }) });
+  assert.deepEqual([senza.dati, senza.emails.length], [{ gia: false, email: null }, 0]);
+  const ferma = await chiama('posta/spedizione', { body: passo({ email }), db: conRisposta({ gia: false, risposta: ID }, [riga]), email: { resendStatus: 500 } });
+  assert.deepEqual([ferma.stato, ferma.dati.email], [200, false]);
+});
+
+test('a wrong step never reaches the database; what is not paid is refused', async () => {
+  for (const storto of [{ id: 'x' }, { offerte: [] }, { offerte: null }, { offerte: [OFFERTA, OFFERTA] }, { tipo: 'messaggio' }, { tipo: 'commissione' }, { stato: 'pronta' }, { link: 'http://a.it' }, { email: { oggetto: 'a', corpo: '' } }, { email: 'x' }]) {
+    const no = await chiama('posta/spedizione', { body: passo(storto) });
+    assert.deepEqual([no.stato, no.chiamate.length], [400, 0], JSON.stringify(storto));
+  }
+  const no = await chiama('posta/spedizione', { body: passo(), db: () => json({ code: 'P0001', message: 'stato', details: 'everest' }, 400) });
+  assert.deepEqual([no.stato, no.dati], [409, { errore: 'stato', quadro: 'everest' }]);
+});
+
+test('the list says what is paid and not delivered, the oldest payment first, and whether the address is there', async () => {
+  const offerta = (id, name, titolo, pagata_il, extra = {}) => ({ titolo, pagata_il, spedizioni: null, purchase_requests: { id, name, indirizzi: null }, ...extra });
+  const db = (url) => {
+    if (url.includes('/offerte?')) return json([offerta('r1', 'Anna', 'Barca', '2026-12-20T10:00:00Z', { spedizioni: { modo: 'spedizione', stato: 'spedita' } }), offerta('r1', 'Anna', 'Lago', '2026-12-20T10:00:00Z'), offerta('r2', 'Ugo', 'Everest', '2026-12-01T10:00:00Z', { spedizioni: { modo: 'mano', stato: 'consegnata' } })]);
+    if (url.includes('commission_requests?stato=')) return json([{ id: 'k1', name: 'Lia', tecnica: 'olio', stima: {}, consegna: 'ritiro', indirizzi: null, pagata_il: '2026-12-10T10:00:00Z', spedizioni: null }]);
+    return json([]);
+  };
+  const { dati } = await chiama('posta', { db });
+  assert.deepEqual(dati.consegne.map((c) => [c.id, c.nome, c.indirizzo, c.cose.map((o) => [o.modo, o.stato])]), [['k1', 'Lia', null, [['ritiro', null]]], ['r1', 'Anna', false, [['spedizione', 'spedita'], ['spedizione', null]]]]);
+  assert.deepEqual((await chiama('posta?archivio=1', { db })).dati.consegne, []);
+});
+
+test('opening a request brings its address, read apart from everything else', async () => {
+  const riga = { id: RICHIESTA, created_at: '2026-12-22T00:00:00Z', name: 'Mario', email: 'm@example.com', status: 'answered', items: [], offerte: [], inviate: [] };
+  const db = (url, o) => json(o.method === 'PATCH' ? [] : url.includes('/indirizzi?') ? [{ via: 'Via Roma 1' }] : [riga]);
+  const { dati, chiamate } = await chiama('posta/apri', { body: { tipo: 'acquisto', id: RICHIESTA }, db });
+  assert.deepEqual(dati.indirizzo, { via: 'Via Roma 1' });
+  assert.ok(chiamate.find((c) => c.url.includes('/indirizzi?')).url.includes(`richiesta_id=eq.${RICHIESTA}`));
+  assert.equal('indirizzo' in (await chiama('posta/apri', { body: { tipo: 'messaggio', id: RICHIESTA }, db })).dati, false);
+});
+
+test('a discounted offer: the stored amounts, and a warning when the connection repeats (0.9-T3, D244)', async () => {
+  const offerta = { id: OFFERTA, quadro: 'everest', titolo: 'Everest', stato: 'inviata', prezzo_eur: 150, offerta_eur: 127.5, sconti_offerta: { tipi: ['quadri', 'newsletter', 'diario'], percento: 15, prezzo_eur: 150, sconto_eur: 22.5 } };
+  const altra = { id: AVVISO, quadro: 'barca', titolo: 'Barca', stato: 'inviata', prezzo_eur: 100, offerta_eur: 100, sconti_offerta: null };
+  const db = (guarda, offerte = [offerta, altra]) => (url) => {
+    if (url.includes('/rpc/sconti_da_guardare')) return guarda();
+    if (url.includes('/purchase_requests?')) return json([{ id: RICHIESTA, created_at: '2026-12-22T00:00:00Z', name: 'Mario', email: 'm@example.com', status: 'read', items: [], offerte, inviate: [] }]);
+    return json([]);
+  };
+  const apri = (...a) => chiama('posta/apri', { body: { tipo: 'acquisto', id: RICHIESTA }, db: db(...a) });
+  const { dati, chiamate } = await apri(() => json([OFFERTA]));
+  assert.deepEqual(dati.offerte[0].sconto, { tipi: ['quadri', 'newsletter', 'diario'], percento: 15, prezzo_eur: 150, sconto_eur: 22.5, totale_eur: 127.5, guarda: true });
+  assert.equal(dati.offerte[1].sconto, null);
+  assert.ok(!('sconti_offerta' in dati.offerte[0]));
+  assert.deepEqual(chiamate.find((c) => c.url.includes('/rpc/sconti_da_guardare')).body, { p_offerte: [OFFERTA] });
+  // The warning that cannot be read does not keep the request closed.
+  const rotta = await apri(() => json({}, 500));
+  assert.deepEqual([rotta.stato, rotta.dati.offerte[0].sconto.guarda], [200, false]);
+  // Without a discount nothing is asked.
+  assert.ok((await apri(() => json([]), [altra])).chiamate.every((c) => !c.url.includes('/rpc/sconti_da_guardare')));
+});
+
+test('the list describes what is bought for its journey: amount, payment, shipment and address (0.9.1-T5)', async () => {
+  const db = (url) => {
+    if (url.includes('/purchase_requests?')) return json([{ id: RICHIESTA, created_at: '2026-12-21T10:00:00Z', name: 'Mario', status: 'answered', items: [], indirizzi: { id: 'i' }, offerte: [{ titolo: 'Everest', stato: 'pagata', offerta_eur: 100, importo_eur: 90, pagabile_fino: '2027-01-03T00:00:00Z', spedizioni: { modo: 'ritiro', stato: 'pronta' } }, { titolo: 'Barca', stato: 'inviata', offerta_eur: 50, importo_eur: null, spedizioni: null }], inviate: [] }]);
+    if (url.includes('/commission_requests?select')) return json([{ id: ID, created_at: '2026-12-20T10:00:00Z', name: 'Lia', status: 'new', stato: 'inviata', tecnica: 'olio', stima: {}, stima_eur: 150, importo_eur: null, consegna: 'mano', indirizzi: null, spedizioni: null, inviate: [] }]);
+    return json([]);
+  };
+  const { dati } = await chiama('posta', { db });
+  const cose = (v) => v.cose.map((c) => [c.titolo, c.stato, c.importo_eur, c.modo, c.passo]);
+  assert.deepEqual(dati.voci.map((v) => [v.indirizzo, cose(v)]), [
+    [true, [['Everest', 'pagata', 90, 'ritiro', 'pronta'], ['Barca', 'inviata', 50, 'spedizione', null]]],
+    [false, [[null, 'inviata', 150, 'mano', null]]],
+  ]);
+});

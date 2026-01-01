@@ -1,0 +1,256 @@
+---
+import '../styles/fonts.css';
+import '../styles/tokens.css';
+import Nav from '../components/Nav.astro';
+import ScontiBarra from '../components/ScontiBarra.astro';
+import SocialLinks from '../components/SocialLinks.astro';
+import ContactDialog from '../components/ContactDialog.astro';
+import NovitaDialog from '../components/NovitaDialog.astro';
+import ScontiOspite from '../components/ScontiOspite.astro';
+import AccediDialog from '../components/AccediDialog.astro';
+import RegaloDialog from '../components/RegaloDialog.astro';
+import PostaInUscitaDialog from '../components/PostaInUscitaDialog.astro';
+import Seo from '../components/Seo.astro';
+import { t } from '../lib/strings';
+import { getBuildTarget, getSiteMode } from '../lib/site-mode';
+import { SUPABASE_PUBBLICO } from '../lib/supabase-pubblico.mjs';
+import { SITE_NAME } from '../lib/site-config';
+import precarica from '../data/precarica.json';
+
+interface Props {
+  title: string;
+  /** Removes `main`'s default padding/min-height for a scene that fills the viewport itself. */
+  fullBleed?: boolean;
+  /** Forces the nav to its collapsed (menu-button) form at every width, for a full-bleed scene. */
+  forceCollapsedNav?: boolean;
+  /** A scene without site chrome (D106): only `main`, no skip link, header, footer or contact panel. */
+  bare?: boolean;
+}
+
+const { title, fullBleed = false, forceCollapsedNav = false, bare = false } = Astro.props;
+const mode = getSiteMode();
+// 0.5-T6 (D152): the service worker and the preload bar, preview builds only.
+const conPrecarica = mode !== 'coming-soon' && precarica.attivo;
+// 0.6-T5 (ADR-014): the sign-in popup's Supabase project. 0.6-T7: on bare pages
+// too, so a request kept in the outbox is sent with the visitor's token there.
+const conAccount = mode !== 'coming-soon';
+const supabase = SUPABASE_PUBBLICO[getBuildTarget()];
+const pageTitle = mode === 'coming-soon' ? t('coming_soon.title') : title;
+---
+
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>{pageTitle} · {SITE_NAME}</title>
+    {mode === 'coming-soon' ? <meta name="description" content={t('site.description')} /> : <Seo title={pageTitle} />}
+    {/* Page-specific head content (0.3-T6: the view-transition hooks of the
+        hall and the corridor must run before the page's first render). */}
+    <slot name="head" />
+    {conPrecarica && <meta name="precarica-etichetta" content={t('precarica.etichetta')} />}
+    {conAccount && <meta name="supabase-url" content={supabase.url} />}
+    {conAccount && <meta name="supabase-chiave" content={supabase.chiave} />}
+  </head>
+  <body>
+    {
+      mode === 'coming-soon' ? (
+        <main class="coming-soon">
+          <h1>{SITE_NAME}</h1>
+          <h2>{t('coming_soon.title')}</h2>
+          <p>{t('coming_soon.body')}</p>
+        </main>
+      ) : bare ? (
+        <main id="main" class="full-bleed">
+          <slot />
+        </main>
+      ) : (
+        <>
+          <a href="#main" class="skip-link">
+            {t('nav.skip')}
+          </a>
+          <header class="site-header">
+            <p class="brand">{SITE_NAME}</p>
+            <ScontiBarra />
+            <Nav forceCollapsed={forceCollapsedNav} />
+          </header>
+          <main id="main" class={fullBleed ? 'full-bleed' : undefined}>
+            <slot />
+          </main>
+          <footer class="site-footer">
+            <SocialLinks />
+            <a href="/diario" class="site-footer__contattami" data-diario>
+              {t('ingressi_diario.footer')}
+            </a>
+            <a href="/contatti" class="site-footer__contattami" data-contattami>
+              {t('footer.contattami')}
+            </a>
+            <a href="/newsletter" class="site-footer__contattami">
+              {t('footer.novita')}
+            </a>
+            <a href="/note-legali" class="site-footer__contattami">
+              {t('footer.note_legali')}
+            </a>
+          </footer>
+          <ContactDialog page={Astro.url.pathname} />
+          <NovitaDialog />
+          <ScontiOspite />
+          <AccediDialog modo="dialog" />
+          <RegaloDialog />
+        </>
+      )
+    }
+    {/* 0.6-T7 (D211): what could not be sent is offered and sent from any preview page. */}
+    {mode !== 'coming-soon' && <PostaInUscitaDialog />}
+    <script>
+      import '../lib/precarica-client.mjs';
+      import { initIngressiDiario } from '../lib/ingressi-diario.mjs';
+      import { initVisite } from '../lib/visite-client.mjs';
+
+      initIngressiDiario();
+      initVisite();
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  .precarica-barra {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    z-index: 2147483000;
+    pointer-events: none;
+    transition: opacity 250ms linear;
+  }
+
+  .precarica-barra__riempi {
+    height: 100%;
+    background: var(--color-accent);
+    transform-origin: 0 50%;
+    transform: scaleX(0);
+    transition: transform 200ms linear;
+  }
+
+  .precarica-barra--svanisce {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .precarica-barra,
+    .precarica-barra__riempi {
+      transition: none;
+    }
+  }
+</style>
+
+<style>
+  .skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    background: var(--color-bg-raised);
+    color: var(--color-text);
+    padding: var(--space-2) var(--space-3);
+    z-index: 100;
+  }
+
+  .skip-link:focus {
+    left: var(--space-3);
+    top: var(--space-3);
+  }
+
+  .site-header {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .brand {
+    font-family: var(--font-serif);
+    font-weight: 600;
+    font-size: 1.25rem;
+    margin: 0;
+    color: var(--color-wood);
+  }
+
+  main {
+    padding: var(--space-5) var(--space-4);
+    min-height: 60vh;
+  }
+
+  main.full-bleed {
+    padding: 0;
+    min-height: 0;
+    flex: 1;
+    display: flex;
+  }
+
+  .site-footer {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-height: 48px;
+    padding: 2px var(--space-3);
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+  }
+
+  .site-footer__contattami {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 var(--space-3);
+    color: var(--color-wood);
+    font-weight: 600;
+  }
+
+  /* Four links and two icons on a phone: the gap alone keeps them apart. */
+  @media (max-width: 480px) {
+    .site-footer {
+      gap: var(--space-1);
+      padding-inline: var(--space-2);
+      font-size: 0.8125rem;
+    }
+
+    .site-footer__contattami {
+      flex-shrink: 0;
+      padding: 0;
+    }
+
+    /* The longest one may take two lines. */
+    .site-footer__contattami:last-child {
+      flex-shrink: 1;
+    }
+
+    .site-footer :global(.social-links ul) {
+      gap: 0;
+    }
+  }
+
+  .coming-soon {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: var(--space-4);
+  }
+
+  .coming-soon h1 {
+    font-size: clamp(1.75rem, 5vw, 3rem);
+    margin-bottom: var(--space-3);
+  }
+</style>

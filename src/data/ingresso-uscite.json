@@ -1,0 +1,60 @@
+[
+  {
+    "id": "quadri",
+    "route": "/i-miei-quadri",
+    "copyKey": "ingresso.uscita_quadri",
+    "turn": true,
+    "frames": {
+      "orizzontale": [
+        [8, 17],
+        [20, 17],
+        [23, 69],
+        [8, 69]
+      ],
+      "verticale": [
+        [9, 38],
+        [20, 41],
+        [22, 66],
+        [8, 66]
+      ]
+    }
+  },
+  {
+    "id": "dimmi",
+    "route": "/dimmi-il-tuo-quadro",
+    "copyKey": "ingresso.uscita_dimmi",
+    "frames": {
+      "orizzontale": [
+        [46, 29],
+        [57, 29],
+        [58, 75],
+        [45, 75]
+      ],
+      "verticale": [
+        [46, 41],
+        [58, 41],
+        [59, 61],
+        [45, 61]
+      ]
+    }
+  },
+  {
+    "id": "vendita",
+    "route": "/in-vendita",
+    "copyKey": "ingresso.uscita_vendita",
+    "frames": {
+      "orizzontale": [
+        [80, 13],
+        [92, 13],
+        [95, 69],
+        [80, 69]
+      ],
+      "verticale": [
+        [80, 36],
+        [90, 36],
+        [93, 66],
+        [79, 66]
+      ]
+    }
+  }
+]
