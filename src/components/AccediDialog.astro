@@ -1,0 +1,1068 @@
+---
+// Sign-in, registration and password reset (0.6-T5, ADR-014, D205, D231).
+// `modo="dialog"`: a native <dialog> mounted once by BaseLayout (preview mode
+// only), opened by the menu's "Accedi" link; without JS the link just goes to
+// /accedi. `modo="pagina"`: the same views as the body of /accedi, which also
+// handles the confirmation and reset links from the emails. Every view starts
+// hidden; `account-client.mjs` shows one and loads supabase-js only when needed.
+//
+// 0.6-T6: the password is typed twice where one is chosen (D232); the signed-in
+// view is the profile (D208): name and email, the ♡ paintings, the requests,
+// "Esci" and "Elimina il mio account" (D220), with the closed-account view; in
+// the dialog mode, the reminder to sign in (D234) is a second small <dialog>.
+import NovitaProfilo from './NovitaProfilo.astro';
+import ScontiProfilo from './ScontiProfilo.astro';
+import { t, tPrefisso } from '../lib/strings';
+import '../styles/chat.css';
+
+interface Props {
+  modo: 'dialog' | 'pagina';
+}
+
+const { modo } = Astro.props;
+const p = modo === 'dialog' ? 'acd' : 'acp';
+const id = (name: string) => `${p}-${name}`;
+const testi = { ...tPrefisso('account.'), ...tPrefisso('sconti.'), ...tPrefisso('chat.'), 'regalo.scarta': t('regalo.scarta'), 'regalo.rivedi': t('regalo.rivedi'), 'nav.accedi': t('nav.accedi'), 'nav.account': t('nav.account') };
+
+const campoPassword = (vista: string, autocomplete: 'current-password' | 'new-password', aiuto: boolean) => ({
+  input: id(`${vista}-password`),
+  errore: id(`${vista}-password-errore`),
+  aiuto: aiuto ? id(`${vista}-password-aiuto`) : null,
+  ripeti: id(`${vista}-ripeti`),
+  ripetiErrore: id(`${vista}-ripeti-errore`),
+  autocomplete,
+});
+const pwAccedi = campoPassword('accedi', 'current-password', false);
+// The views that open from an email link choose a password (0.7-T3): the
+// registration asks for none, so nobody can choose it for someone else's email (D219).
+const sceltePassword = [
+  { vista: 'conferma', titolo: t('account.conferma.titolo'), testo: t('account.conferma.testo'), pulsante: t('account.conferma.pulsante'), pw: campoPassword('conferma', 'new-password', true) },
+  // 0.7-T13 (D295): the first sign-in with the temporary password of a guest's account.
+  { vista: 'prima_password', titolo: t('account.prima_password.titolo'), testo: t('account.prima_password.testo'), pulsante: t('account.nuova_password.salva'), pw: campoPassword('prima', 'new-password', true) },
+  // 0.9.1-T11 (D405): the account a request needs, with its password, in one step.
+  { vista: 'crea', titolo: t('account.registrati.titolo'), testo: t('account.crea.testo'), pulsante: t('account.crea.pulsante'), pw: campoPassword('crea', 'new-password', true) },
+  { vista: 'nuova_password', titolo: t('account.nuova_password.titolo'), testo: null, pulsante: t('account.nuova_password.salva'), pw: campoPassword('nuova', 'new-password', true) },
+];
+const Contenitore = modo === 'dialog' ? 'dialog' : 'div';
+// The profile's sections sit under the title: h2 in the dialog, h1 on /accedi.
+const Sotto = modo === 'dialog' ? 'h3' : 'h2';
+---
+
+<Contenitore
+  class={modo === 'dialog' ? 'accedi-dialog' : undefined}
+  data-accedi-dialog={modo === 'dialog' ? '' : undefined}
+  aria-labelledby={modo === 'dialog' ? id('titolo') : undefined}
+>
+<div class={`account account--${modo}`} data-account={modo} data-account-testi={JSON.stringify(testi)}>
+  {
+    modo === 'dialog' ? (
+      <div class="account__header">
+        <h2 id={id('titolo')} class="account__titolo" data-account-titolo tabindex="-1">{t('account.accedi.titolo')}</h2>
+        <button type="button" class="account__chiudi" data-account-chiudi aria-label={t('account.chiudi')}>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+    ) : (
+      <h1 id={id('titolo')} class="account__titolo" data-account-titolo tabindex="-1">{t('account.accedi.titolo')}</h1>
+    )
+  }
+
+  {modo === 'pagina' && <noscript><p class="account__testo">{t('account.serve_js')}</p></noscript>}
+
+  <p class="account__messaggio" data-account-messaggio role="status" aria-live="polite" tabindex="-1"></p>
+
+  <section class="account__vista" data-vista="accedi" data-titolo={t('account.accedi.titolo')} hidden>
+    <p class="account__testo">{t('account.accedi.intro')}</p>
+    <form class="account__form" data-azione="accedi" novalidate>
+      <div class="account__campo">
+        <label for={id('accedi-email')}>{t('account.campo.email')}</label>
+        <input id={id('accedi-email')} name="email" type="email" autocomplete="email" maxlength="254" required aria-describedby={id('accedi-email-errore')} />
+        <span class="account__errore" id={id('accedi-email-errore')} data-errore="email"></span>
+      </div>
+      <div class="account__campo">
+        <label for={pwAccedi.input}>{t('account.campo.password')}</label>
+        <div class="account__password">
+          <input id={pwAccedi.input} name="password" type="password" autocomplete={pwAccedi.autocomplete} required aria-describedby={pwAccedi.errore} />
+          <button type="button" class="account__mostra" data-mostra aria-pressed="false" aria-controls={pwAccedi.input}>{t('account.password.mostra')}</button>
+        </div>
+        <span class="account__errore" id={pwAccedi.errore} data-errore="password"></span>
+      </div>
+      <button type="submit" class="account__primario">{t('account.accedi.entra')}</button>
+    </form>
+    <button type="button" class="account__link" data-vai="reset">{t('account.accedi.dimenticata')}</button>
+    <p class="account__testo">
+      {t('account.accedi.nuovo')}{' '}
+      <button type="button" class="account__link" data-vai="registrati">{t('account.accedi.registrati')}</button>
+    </p>
+  </section>
+
+  <section class="account__vista" data-vista="registrati" data-titolo={t('account.registrati.titolo')} hidden>
+    <form class="account__form" data-azione="registrati" novalidate>
+      <div class="account__campo">
+        <label for={id('registrati-nome')}>{t('account.campo.nome')}</label>
+        <input id={id('registrati-nome')} name="nome" type="text" autocomplete="name" maxlength="100" required aria-describedby={id('registrati-nome-errore')} />
+        <span class="account__errore" id={id('registrati-nome-errore')} data-errore="nome"></span>
+      </div>
+      <div class="account__campo">
+        <label for={id('registrati-email')}>{t('account.campo.email')}</label>
+        <input id={id('registrati-email')} name="email" type="email" autocomplete="email" maxlength="254" required aria-describedby={id('registrati-email-errore')} />
+        <span class="account__errore" id={id('registrati-email-errore')} data-errore="email"></span>
+      </div>
+      <p class="account__testo">{t('account.registrati.intro')}</p>
+      <button type="submit" class="account__primario">{t('account.registrati.crea')}</button>
+    </form>
+    <p class="account__testo">
+      {t('account.registrati.gia')}{' '}
+      <button type="button" class="account__link" data-vai="accedi">{t('account.registrati.accedi')}</button>
+    </p>
+  </section>
+
+  <section class="account__vista" data-vista="inviata" data-titolo={t('account.registrati.titolo')} hidden>
+    <p class="account__testo" data-testo-inviata></p>
+    <button type="button" class="account__link" data-vai="accedi">{t('account.registrati.accedi')}</button>
+  </section>
+
+  <section class="account__vista" data-vista="non_confermata" data-titolo={t('account.accedi.titolo')} hidden>
+    <p class="account__testo">{t('account.non_confermata.testo')}</p>
+    <button type="button" class="account__primario" data-azione-pulsante="rimanda">{t('account.non_confermata.rimanda')}</button>
+    <button type="button" class="account__link" data-vai="accedi">{t('account.registrati.accedi')}</button>
+  </section>
+
+  <section class="account__vista" data-vista="reset" data-titolo={t('account.reset.titolo')} hidden>
+    <p class="account__testo">{t('account.reset.testo')}</p>
+    <form class="account__form" data-azione="reset" novalidate>
+      <div class="account__campo">
+        <label for={id('reset-email')}>{t('account.campo.email')}</label>
+        <input id={id('reset-email')} name="email" type="email" autocomplete="email" maxlength="254" required aria-describedby={id('reset-email-errore')} />
+        <span class="account__errore" id={id('reset-email-errore')} data-errore="email"></span>
+      </div>
+      <button type="submit" class="account__primario">{t('account.reset.invia')}</button>
+    </form>
+    <button type="button" class="account__link" data-vai="accedi">{t('account.registrati.accedi')}</button>
+  </section>
+
+  {
+    sceltePassword.map(({ vista, titolo, testo, pulsante, pw }) => (
+      <section class="account__vista" data-vista={vista} data-titolo={titolo} hidden>
+        {testo && <p class="account__testo">{testo}</p>}
+        <form class="account__form" data-azione={vista} novalidate>
+          {vista === 'crea' && (
+            <>
+              <div class="account__campo">
+                <label for={id('crea-nome')}>{t('account.campo.nome')}</label>
+                <input id={id('crea-nome')} name="nome" type="text" autocomplete="name" maxlength="100" required aria-describedby={id('crea-nome-errore')} />
+                <span class="account__errore" id={id('crea-nome-errore')} data-errore="nome"></span>
+              </div>
+              <div class="account__campo">
+                <label for={id('crea-email')}>{t('account.campo.email')}</label>
+                <input id={id('crea-email')} name="email" type="email" autocomplete="email" maxlength="254" required aria-describedby={id('crea-email-errore')} />
+                <span class="account__errore" id={id('crea-email-errore')} data-errore="email"></span>
+              </div>
+            </>
+          )}
+          <div class="account__campo">
+            <label for={pw.input}>{t('account.campo.password')}</label>
+            <div class="account__password">
+              <input id={pw.input} name="password" type="password" autocomplete={pw.autocomplete} minlength="8" required aria-describedby={`${pw.aiuto} ${pw.errore}`} />
+              <button type="button" class="account__mostra" data-mostra aria-pressed="false" aria-controls={`${pw.input} ${pw.ripeti}`}>{t('account.password.mostra')}</button>
+            </div>
+            <span class="account__aiuto" id={pw.aiuto}>{t('account.password.aiuto')}</span>
+            <span class="account__errore" id={pw.errore} data-errore="password"></span>
+          </div>
+          <div class="account__campo">
+            <label for={pw.ripeti}>{t('account.campo.password_ripeti')}</label>
+            <input id={pw.ripeti} name="ripeti" type="password" autocomplete="new-password" minlength="8" required aria-describedby={pw.ripetiErrore} />
+            <span class="account__errore" id={pw.ripetiErrore} data-errore="ripeti"></span>
+          </div>
+          <button type="submit" class="account__primario">{pulsante}</button>
+        </form>
+        {vista === 'crea' && (
+          <p class="account__testo">
+            {t('account.registrati.gia')}{' '}
+            <button type="button" class="account__link" data-vai="accedi">{t('account.registrati.accedi')}</button>
+          </p>
+        )}
+        {vista === 'prima_password' && <button type="button" class="account__link" data-azione-pulsante="esci">{t('account.dentro.esci')}</button>}
+      </section>
+    ))
+  }
+
+  {/* 0.9.1-T11: the email has an account whose password was never chosen (the 5% popup, the newsletter). */}
+  <section class="account__vista" data-vista="link_mandato" data-titolo={t('account.prima_password.titolo')} hidden>
+    <p class="account__testo" data-testo-link></p>
+    <button type="button" class="account__link" data-azione-pulsante="rimanda_password">{t('account.non_confermata.rimanda')}</button>
+    <button type="button" class="account__link" data-vai="crea">{t('account.crea.altra_email')}</button>
+  </section>
+
+  <section class="account__vista" data-vista="scaduto" data-titolo={t('account.accedi.titolo')} hidden>
+    <p class="account__testo">{t('account.link_scaduto')}</p>
+    <button type="button" class="account__primario" data-vai="accedi">{t('account.registrati.accedi')}</button>
+    <button type="button" class="account__link" data-vai="reset">{t('account.accedi.dimenticata')}</button>
+  </section>
+
+  <section class="account__vista" data-vista="dentro" data-titolo={t('account.dentro.titolo')} hidden>
+    <p class="account__testo" data-testo-dentro></p>
+    {/* 0.9.1-T11: a request waits in the tab this one was opened from, or its email is still to confirm (D406). */}
+    <p class="account__testo" data-torna-invio hidden><a href="/in-vendita">{t('account.crea.torna')}</a></p>
+    <div class="account__sezione" data-da-confermare hidden>
+      <p class="account__testo"></p>
+      <button type="button" class="account__link" data-azione-pulsante="rimanda_conferma">{t('account.non_confermata.rimanda')}</button>
+    </div>
+    {/* 0.7-T1 (D249): shown to the roles that open the area; the Worker is what protects the area. */}
+    <a class="account__link" href="/area-artista" data-area-artista data-nome-gestore={t('area.titolo.gestore')} hidden>{t('area.titolo')}</a>
+    <ScontiProfilo idPrefix={p} titolo={Sotto} />
+    <div class="account__sezione">
+      <Sotto class="account__sottotitolo" id={id('piace')}>{t('account.profilo.piace')}</Sotto>
+      <ul class="account__elenco" data-profilo-piace aria-labelledby={id('piace')}></ul>
+      <p class="account__testo account__vuoto" data-profilo-piace-vuoto hidden>{t('account.profilo.piace_vuoto')}</p>
+    </div>
+    <div class="account__sezione">
+      <Sotto class="account__sottotitolo" id={id('richieste')}>{t('account.profilo.richieste')}</Sotto>
+      <ul class="account__elenco" data-profilo-richieste aria-labelledby={id('richieste')}></ul>
+      <p class="account__testo account__vuoto" data-profilo-richieste-vuoto hidden>{t('account.profilo.richieste_vuoto')}</p>
+    </div>
+    <NovitaProfilo idPrefix={p} titolo={Sotto} />
+    <button type="button" class="account__primario" data-azione-pulsante="esci">{t('account.dentro.esci')}</button>
+    <button type="button" class="account__link" data-vai="elimina">{t('account.elimina')}</button>
+    {modo === 'pagina' && <a class="account__link" href="/ingresso">{t('account.torna')}</a>}
+  </section>
+
+  {/* 0.7-T12: one request, one step at a time (D293); built by richieste-client.mjs. */}
+  <section class="account__vista" data-vista="richiesta" data-titolo="" hidden></section>
+
+  <section class="account__vista" data-vista="elimina" data-titolo={t('account.elimina')} hidden>
+    <p class="account__testo">{t('account.elimina.domanda')}</p>
+    <button type="button" class="account__primario" data-azione-pulsante="chiudi">{t('account.elimina.conferma')}</button>
+    <button type="button" class="account__link" data-vai="dentro">{t('account.elimina.annulla')}</button>
+  </section>
+
+  <section class="account__vista" data-vista="chiuso" data-titolo={t('account.dentro.titolo')} hidden>
+    <p class="account__testo" data-testo-chiuso></p>
+    <button type="button" class="account__primario" data-azione-pulsante="riapri">{t('account.chiuso.riapri')}</button>
+    <button type="button" class="account__link" data-azione-pulsante="esci">{t('account.dentro.esci')}</button>
+  </section>
+</div>
+</Contenitore>
+
+{
+  modo === 'dialog' && (
+    <dialog class="promemoria-dialog" data-promemoria-dialog aria-labelledby="promemoria-testo">
+      <p class="account__testo" id="promemoria-testo" tabindex="-1">{t('account.promemoria.testo')}</p>
+      <div class="promemoria__azioni">
+        <button type="button" class="account__primario" data-promemoria="accedi">{t('account.accedi.titolo')}</button>
+        <button type="button" class="account__primario account__primario--secondario" data-promemoria="registrati">{t('account.accedi.registrati')}</button>
+        <button type="button" class="account__link" data-promemoria="dopo">{t('account.promemoria.dopo')}</button>
+      </div>
+    </dialog>
+  )
+}
+
+<script>
+  import { initAccount } from '../lib/account-client.mjs';
+
+  initAccount();
+</script>
+
+<style>
+  /* The contact panel's drawer (ContactDialog.astro): right edge, full height, sliding in. */
+  .accedi-dialog {
+    position: fixed;
+    inset: 0 0 0 auto;
+    margin: 0;
+    padding: var(--space-3) var(--space-3) var(--space-4);
+    width: min(26rem, 100%);
+    max-width: 100%;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    background: var(--color-bg);
+    color: var(--color-text);
+    box-shadow: -4px 0 24px rgb(0 0 0 / 0.25);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: translateX(0);
+    transition:
+      transform 0.25s ease,
+      overlay 0.25s allow-discrete,
+      display 0.25s allow-discrete;
+  }
+  .accedi-dialog:not([open]) {
+    transform: translateX(100%);
+  }
+  @starting-style {
+    .accedi-dialog[open] {
+      transform: translateX(100%);
+    }
+  }
+  .accedi-dialog::backdrop {
+    background: color-mix(in srgb, var(--color-ink) 55%, transparent);
+    transition:
+      opacity 0.25s ease,
+      overlay 0.25s allow-discrete,
+      display 0.25s allow-discrete;
+  }
+  .accedi-dialog:not([open])::backdrop {
+    opacity: 0;
+  }
+  @starting-style {
+    .accedi-dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .accedi-dialog,
+    .accedi-dialog::backdrop {
+      transition: none;
+    }
+  }
+
+  .account {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    max-width: 32rem;
+  }
+
+  .account__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .account__titolo {
+    margin: 0;
+  }
+
+  .account--dialog .account__titolo {
+    font-size: 1.375rem;
+  }
+
+  .account__titolo:focus {
+    outline: none;
+  }
+
+  .account__chiudi {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-text);
+    cursor: pointer;
+  }
+
+  .account__chiudi svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .account__messaggio {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border-radius: 0.25rem;
+    font-weight: 600;
+    background: color-mix(in srgb, var(--color-leaf) 15%, var(--color-paper));
+    overflow-wrap: anywhere;
+  }
+
+  .account__messaggio[data-tono='errore'] {
+    background: color-mix(in srgb, var(--color-accent) 20%, var(--color-paper));
+  }
+
+  .account__messaggio:empty {
+    display: none;
+  }
+
+  .account__vista:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+
+  .account__testo {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .account__form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    align-self: stretch;
+  }
+
+  .account__campo {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .account__campo label {
+    font-weight: 600;
+  }
+
+  .account__campo input {
+    font: inherit;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: var(--space-2);
+    border: 1px solid var(--color-wood);
+    border-radius: 0.25rem;
+    background: var(--color-paper);
+    color: var(--color-text);
+  }
+
+  .account__password {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  .account__mostra {
+    flex: none;
+    font: inherit;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--color-wood);
+    border-radius: 0.25rem;
+    background: var(--color-bg-raised);
+    color: var(--color-text);
+    cursor: pointer;
+  }
+
+  .account__aiuto {
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+  }
+
+  .account__errore {
+    color: var(--color-accent);
+    font-weight: 600;
+  }
+
+  .account__errore:empty {
+    display: none;
+  }
+
+  .account__primario {
+    font: inherit;
+    font-weight: 600;
+    min-height: 44px;
+    padding: var(--space-2) var(--space-4);
+    border: 0;
+    border-radius: 0.25rem;
+    background: var(--color-accent);
+    color: var(--color-paper);
+    cursor: pointer;
+    align-self: flex-start;
+  }
+
+  .account__primario:disabled,
+  .account__link:disabled {
+    opacity: 0.7;
+    cursor: progress;
+  }
+
+  .account__link[hidden] {
+    display: none;
+  }
+
+  .account__link {
+    font: inherit;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-wood);
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  :is(.account__primario, .account__link, .account__mostra, .account__chiudi):focus-visible,
+  .account__campo input:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  /* 0.6-T6: the profile (D208) */
+  .account__sezione:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    align-self: stretch;
+  }
+
+  .account__sottotitolo {
+    margin: 0;
+    font-size: 1.125rem;
+  }
+
+  .account__elenco {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .account__elenco:empty {
+    display: none;
+  }
+
+  .account__vuoto {
+    color: var(--color-text-muted);
+  }
+
+  .account__primario--secondario {
+    background: var(--color-bg-raised);
+    color: var(--color-text);
+    border: 1px solid var(--color-wood);
+  }
+
+  /* The reminder to sign in (D234): a small card in the middle of the screen, above everything. */
+  .promemoria-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    height: fit-content;
+    max-height: calc(100% - 2 * var(--space-3));
+    overflow: auto;
+    padding: var(--space-3);
+    width: min(24rem, calc(100% - 2 * var(--space-3)));
+    max-width: none;
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+    background: var(--color-bg);
+    color: var(--color-text);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  }
+
+  .promemoria-dialog::backdrop {
+    background: color-mix(in srgb, var(--color-ink) 30%, transparent);
+  }
+
+  .promemoria-dialog[open] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .promemoria-dialog p:focus {
+    outline: none;
+  }
+
+  .promemoria__azioni {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+</style>
+
+<style is:global>
+  /* The rows the client builds (account-client.mjs) and the invitation after a request (D210). */
+  .account__voce {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: 0.25rem;
+    overflow-wrap: anywhere;
+  }
+
+  .account__voce a {
+    color: var(--color-wood);
+    font-weight: 600;
+    min-height: 24px;
+  }
+
+  .account__voce-meta {
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+  }
+
+  .account__voce-parole {
+    white-space: pre-line;
+  }
+
+  /* One request (richieste-client.mjs, 0.7-T12, 0.7-T15). */
+  .richiesta__apri {
+    align-self: flex-start;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-wood);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .richiesta__blocco {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    align-self: stretch;
+    padding: var(--space-3);
+    border-radius: 0.5rem;
+    background: var(--color-paper);
+    overflow-wrap: anywhere;
+  }
+
+  .richiesta__blocco--paga {
+    border: 1px solid var(--color-wood);
+  }
+
+  .richiesta__blocco--fatto {
+    background: color-mix(in srgb, var(--color-leaf) 15%, var(--color-paper));
+  }
+
+  .richiesta__blocco :is(p, dl, dd, fieldset) {
+    margin: 0;
+  }
+
+  .richiesta__testa {
+    margin: 0;
+    font-size: 1.25rem;
+  }
+
+  .richiesta__testa:focus {
+    outline: none;
+  }
+
+  /* The price, the shipping and their total (0.9.1-T10, D401). */
+  .richiesta__conto {
+    align-self: stretch;
+    margin: 0;
+  }
+
+  .richiesta__conto div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0 var(--space-3);
+    padding: var(--space-1) 0;
+  }
+
+  .richiesta__conto dd {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  .richiesta__conto .richiesta__importo {
+    margin-top: var(--space-1);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--color-border);
+    font-weight: 700;
+  }
+
+  .richiesta__importo dd {
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .richiesta__blocco fieldset {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .richiesta__quadro {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    padding: var(--space-1) 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .richiesta__quadro input {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    accent-color: var(--color-accent);
+  }
+
+  .richiesta__prezzo {
+    flex: none;
+    margin-left: auto;
+    font-weight: 600;
+  }
+
+  .richiesta__nascosto,
+  .richiesta__metodo input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .richiesta__blocco .richiesta__metodi {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+  }
+
+  .richiesta__metodi legend,
+  .richiesta__sezione {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  /* Whole sentences: one under the other (risposta-richiesta-client.mjs). */
+  .richiesta__blocco .richiesta__metodi--lista {
+    grid-template-columns: 1fr;
+  }
+
+  .richiesta__metodo {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 48px;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--color-wood);
+    border-radius: 0.25rem;
+    font-weight: 600;
+    text-align: center;
+    cursor: pointer;
+  }
+
+  .richiesta__metodo:has(input:checked) {
+    background: var(--color-wood);
+    color: var(--color-paper);
+  }
+
+  .richiesta__metodo:has(input:focus-visible) {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .richiesta__dettagli:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-top: var(--space-2);
+  }
+
+  .richiesta__dettagli dl {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .richiesta__dettagli dt {
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+  }
+
+  .richiesta__dettagli dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-3);
+    margin-bottom: var(--space-2);
+    font-weight: 600;
+  }
+
+  /* Where the purchase is (richieste-client.mjs, 0.9.1-T7): the line of Marina's Posta (area-artista/posta.astro); red when it is the customer's turn. */
+  .richiesta__percorso {
+    border: 1px solid var(--color-border);
+  }
+
+  .richiesta__percorso--tocca {
+    border-color: var(--color-accent);
+  }
+
+  .richiesta__blocco .richiesta__di {
+    font-weight: 600;
+  }
+
+  .richiesta__tappe {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-self: stretch;
+    margin: var(--space-1) -0.5rem var(--space-2);
+    padding: 0;
+    list-style: none;
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+    text-align: center;
+  }
+
+  .richiesta__tappe li {
+    position: relative;
+    padding-top: 2rem;
+    overflow-wrap: normal;
+  }
+
+  .richiesta__tappe li::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    z-index: 1;
+    box-sizing: border-box;
+    width: 1.625rem;
+    height: 1.625rem;
+    border: 2px solid var(--color-border);
+    border-radius: 50%;
+    background: var(--color-paper);
+    transform: translateX(-50%);
+  }
+
+  .richiesta__tappe li + li::after {
+    content: '';
+    position: absolute;
+    top: calc(0.8125rem - 1.5px);
+    right: 50%;
+    width: 100%;
+    height: 3px;
+    background: var(--color-border);
+  }
+
+  .richiesta__tappe li:is([data-tappa='fatta'], [data-tappa='ora'])::after {
+    background: var(--color-leaf);
+  }
+
+  .richiesta__tappe [data-tappa='fatta']::before {
+    content: '✓';
+    border-color: var(--color-leaf);
+    background: var(--color-leaf);
+    color: var(--color-paper);
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.375rem;
+  }
+
+  .richiesta__tappe [data-tappa='ora'] {
+    color: var(--color-text);
+    font-weight: 700;
+  }
+
+  .richiesta__tappe [data-tappa='ora']::before {
+    border: 5px solid var(--color-wood);
+  }
+
+  .richiesta__tappe[data-tocca] [data-tappa='ora']::before {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 25%, transparent);
+  }
+
+  /* The delivery (consegna-richiesta-client.mjs, 0.8-T2). */
+  .richiesta__blocco--fatto > button {
+    align-self: flex-start;
+  }
+
+  .richiesta__spedizioni {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    align-self: stretch;
+  }
+
+  .richiesta__spedizioni:empty {
+    display: none;
+  }
+
+  .richiesta__passi {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .richiesta__passo {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 0 0 var(--space-3) 2rem;
+    color: var(--color-text-muted);
+  }
+
+  .richiesta__passo--fatto {
+    color: var(--color-text);
+    font-weight: 600;
+  }
+
+  .richiesta__passo .account__voce-meta {
+    font-weight: 400;
+  }
+
+  .richiesta__passo::before {
+    content: '';
+    position: absolute;
+    top: 0.25rem;
+    left: 0.125rem;
+    width: 1rem;
+    height: 1rem;
+    box-sizing: border-box;
+    border: 2px solid var(--color-wood);
+    border-radius: 50%;
+    background: var(--color-paper);
+    z-index: 1;
+  }
+
+  .richiesta__passo--fatto::before {
+    background: var(--color-wood);
+  }
+
+  .richiesta__passo:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    top: 1rem;
+    bottom: -0.25rem;
+    left: calc(0.625rem - 1px);
+    width: 2px;
+    background: var(--color-border);
+  }
+
+  .richiesta__segui {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    min-height: 44px;
+    color: var(--color-wood);
+    font-weight: 600;
+  }
+
+  .richiesta__indirizzo,
+  .richiesta__modulo {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .richiesta__recapito {
+    font-style: normal;
+    white-space: pre-line;
+  }
+
+  .richiesta__azioni {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-4);
+  }
+
+  .richiesta__campo {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .richiesta__campo label {
+    font-weight: 600;
+  }
+
+  .richiesta__campo :is(input, select, textarea) {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: var(--space-2);
+    border: 1px solid var(--color-wood);
+    border-radius: 0.25rem;
+    background: var(--color-paper);
+    color: var(--color-text);
+    font: inherit;
+  }
+
+  .richiesta__altri {
+    align-self: stretch;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .richiesta__altri li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-2);
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .richiesta__risposta {
+    align-self: stretch;
+    overflow-wrap: anywhere;
+  }
+
+  .richiesta__risposta summary {
+    padding: 0.625rem 0;
+    color: var(--color-wood);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .richiesta__errore {
+    color: var(--color-accent);
+    font-weight: 600;
+  }
+
+  .richiesta__errore:empty {
+    display: none;
+  }
+
+  .richiesta__primario {
+    min-height: 48px;
+    padding: var(--space-2) var(--space-4);
+    border: 0;
+    border-radius: 0.25rem;
+    background: var(--color-accent);
+    color: var(--color-paper);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  :is(.richiesta__apri, .richiesta__primario, .richiesta__segui, .richiesta__campo input, .richiesta__campo select, .richiesta__campo textarea, .richiesta__quadro input, .richiesta__risposta summary):focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .account__voce-stato {
+    align-self: flex-start;
+    font-size: 0.875rem;
+    font-weight: 600;
+    padding: 0 var(--space-2);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-leaf) 15%, var(--color-paper));
+  }
+
+  .account-invito {
+    display: block;
+    margin: var(--space-2) 0 0;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+  }
+
+  .account-invito a {
+    color: var(--color-wood);
+    font-weight: 600;
+  }
+</style>
