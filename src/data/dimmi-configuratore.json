@@ -1,0 +1,29 @@
+{
+  "versione": 5,
+  "provvisorio": true,
+  "nota": "D116, D118: placeholder prices. The demo goes public with them, marked as provisional while \"provvisorio\" is true; the PO sets the real ones here and then sets it to false. \"campione\": path of a technique sample image (D124); null shows the visitor's own photo painted in that technique. \"consegnaCap\" and \"consegnaComuneIstat\" (D137): hand delivery is offered within \"consegnaManoKm\" km of the boundary of that CAP's area (one comune; boundary in consegna-confine.json). \"supplementoAltraTecnica\" (D136): the fixed € added when the visitor picks a method from tecniche-altre.json; set by the PO, not replaced by the D126 averages.",
+  "valuta": "EUR",
+  "consegnaCap": "01100",
+  "consegnaComuneIstat": "056059",
+  "consegnaManoKm": 30,
+  "supplementoAltraTecnica": 100,
+  "minimo": 150,
+  "massimo": null,
+  "tele": [
+    { "forma": "orizzontale", "misura": "piccola", "larghezzaCm": 40, "altezzaCm": 30, "base": 150 },
+    { "forma": "orizzontale", "misura": "media", "larghezzaCm": 70, "altezzaCm": 50, "base": 250 },
+    { "forma": "orizzontale", "misura": "grande", "larghezzaCm": 100, "altezzaCm": 80, "base": 400 },
+    { "forma": "verticale", "misura": "piccola", "larghezzaCm": 30, "altezzaCm": 40, "base": 150 },
+    { "forma": "verticale", "misura": "media", "larghezzaCm": 50, "altezzaCm": 70, "base": 250 },
+    { "forma": "verticale", "misura": "grande", "larghezzaCm": 80, "altezzaCm": 100, "base": 400 },
+    { "forma": "tondo", "misura": "piccola", "larghezzaCm": 40, "altezzaCm": 40, "base": 150 },
+    { "forma": "tondo", "misura": "media", "larghezzaCm": 60, "altezzaCm": 60, "base": 250 },
+    { "forma": "tondo", "misura": "grande", "larghezzaCm": 80, "altezzaCm": 80, "base": 400 }
+  ],
+  "tecniche": [
+    { "id": "acquerello", "supplemento": 0, "campione": null },
+    { "id": "acrilico", "supplemento": 40, "campione": null },
+    { "id": "olio", "supplemento": 60, "campione": null },
+    { "id": "decidi", "supplemento": null, "campione": null }
+  ]
+}

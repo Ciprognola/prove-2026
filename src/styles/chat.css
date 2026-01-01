@@ -1,0 +1,181 @@
+/* The chat between a customer and Marina (chat-client.mjs, 0.9.1-T12), on the customer's
+   request and in Posta. One's own lines are on the right, as in any chat. */
+.chat {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chat :is(p, ol) {
+  margin: 0;
+}
+
+.chat [hidden] {
+  display: none;
+}
+
+.chat__titolo {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.chat__quadro {
+  position: relative;
+}
+
+.chat__finestra {
+  max-height: min(28rem, 60vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-3) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+}
+
+.chat__righe {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.chat__riga {
+  align-self: flex-start;
+  max-width: min(32rem, 88%);
+  padding: var(--space-2) var(--space-3);
+  border-radius: 0.75rem 0.75rem 0.75rem 0;
+  background: color-mix(in srgb, var(--color-glow) 22%, var(--color-paper));
+}
+
+.chat__riga--mia {
+  align-self: flex-end;
+  border-radius: 0.75rem 0.75rem 0;
+  background: color-mix(in srgb, var(--color-surface) 45%, var(--color-paper));
+}
+
+.chat__riga:focus {
+  outline: none;
+}
+
+.chat__riga--qui {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+.chat__giorno {
+  align-self: center;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.chat__giorno::first-letter {
+  text-transform: uppercase;
+}
+
+.chat__chi,
+.chat__nota {
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+}
+
+/* On the lines' own colours the muted text needs to be a little darker. */
+.chat__riga .chat__chi {
+  color: color-mix(in srgb, var(--color-ink) 88%, var(--color-paper));
+}
+
+.chat__nota:empty {
+  display: none;
+}
+
+.chat__testo {
+  white-space: pre-line;
+}
+
+.chat__fermo {
+  color: var(--color-accent);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.chat__riga summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.chat__riprova {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.chat__nuovi {
+  position: absolute;
+  bottom: var(--space-2);
+  left: 50%;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-wood);
+  color: var(--color-paper);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+
+.chat__scrivi {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-2);
+  align-items: end;
+}
+
+.chat__scrivi > label,
+.chat__scrivi > .chat__nota {
+  grid-column: 1 / -1;
+}
+
+.chat__scrivi > label {
+  font-weight: 600;
+}
+
+.chat__scrivi textarea {
+  width: 100%;
+  min-height: 4rem;
+  padding: var(--space-2);
+  border: 1px solid var(--color-wood);
+  border-radius: 0.5rem;
+  background: var(--color-paper);
+  color: var(--color-text);
+  font: inherit;
+  resize: vertical;
+}
+
+.chat__invia {
+  min-height: 48px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--color-accent);
+  color: var(--color-paper);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chat :is(button, textarea, summary, .chat__finestra):focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
