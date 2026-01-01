@@ -1,0 +1,148 @@
+---
+// The visit counts, for the gestore only (0.8-T5, D253, D309, ADR-016). The page
+// is a public file with no data: visite-pagina-client.mjs fills it once the
+// Worker has checked the role. The small pictures are of published paintings,
+// already public. Strings: docs/copy-it.md `area.visite.*`.
+//
+// The order is the order of the questions: how many visits and is it going
+// better or worse, did they bring requests, from where, and what they looked at.
+import { getCollection } from 'astro:content';
+import '../../styles/area-visite.css';
+import AreaArtistaLayout from '../../layouts/AreaArtistaLayout.astro';
+import { miniatureQuadri } from '../../lib/miniature-quadri';
+import { getSiteMode } from '../../lib/site-mode';
+import { t, tPrefisso } from '../../lib/strings';
+
+const PERIODI = ['1', '7', '30', '12m', 'altro'];
+/** The pages a campaign's link can open. */
+const DESTINAZIONI = ['home', 'in-vendita', 'i-miei-quadri', 'dimmi-il-tuo-quadro'];
+const quadri = getSiteMode() === 'coming-soon' ? [] : (await getCollection('quadri')).filter((q) => q.data.pubblicato);
+const miniature = await miniatureQuadri(quadri);
+const nomePagina = (p: string) => t(`area.visite.pagina.${p.replaceAll('-', '_')}`);
+---
+
+<AreaArtistaLayout titolo={t('area.visite.titolo')}>
+  <div class="visite" data-visite data-visite-testi={JSON.stringify(tPrefisso('area.visite.'))} data-visite-miniature={JSON.stringify(miniature)}>
+    <form class="visite__periodo" data-visite-periodo>
+      <fieldset>
+        <legend>{t('area.visite.periodo')}</legend>
+        {
+          PERIODI.map((p) => (
+            <label>
+              <input type="radio" name="periodo" value={p} checked={p === '30'} />
+              <span>{t(`area.visite.periodo.${p}`)}</span>
+            </label>
+          ))
+        }
+      </fieldset>
+      <div class="visite__date" data-visite-date hidden>
+        <label>{t('area.visite.dal')} <input type="date" name="da" /></label>
+        <label>{t('area.visite.al')} <input type="date" name="a" /></label>
+      </div>
+    </form>
+    <p class="visite__stato" data-visite-stato role="status"></p>
+    <button type="button" class="visite__link" data-visite-riprova hidden>{t('area.riprova')}</button>
+
+    <div class="visite__dati" data-visite-dati hidden>
+      <section class="visite__scheda visite__scheda--prima" aria-labelledby="visite-visite">
+        <h2 id="visite-visite">{t('area.visite.visite.titolo')}</h2>
+        <p class="visite__nota" data-visite-intervallo></p>
+        <div data-visite-con-visite>
+          <p class="visite__numero" data-visite-totale="visite"></p>
+          <p class="visite__confronto" data-visite-confronto="visite"></p>
+          <p class="visite__nota" data-visite-media></p>
+          <p class="visite__avviso" data-visite-poche hidden>{t('area.visite.visite.poche')}</p>
+          <div data-visite-andamento>
+            <h3 data-visite-grafico-titolo></h3>
+            <div class="visite__grafico" data-visite-grafico aria-hidden="true"></div>
+            <details>
+              <summary>{t('area.visite.tabella')}</summary>
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col" data-visite-quando></th>
+                    <th scope="col">{t('area.visite.colonna.visite')}</th>
+                  </tr>
+                </thead>
+                <tbody data-visite-giorni></tbody>
+              </table>
+            </details>
+          </div>
+        </div>
+        <div data-visite-senza-visite hidden>
+          <p class="visite__vuoto-titolo">{t('area.visite.visite.zero')}</p>
+          <p class="visite__nota">{t('area.visite.visite.zero_aiuto')}</p>
+        </div>
+      </section>
+
+      <section class="visite__scheda" aria-labelledby="visite-inviate">
+        <h2 id="visite-inviate">{t('area.visite.inviate.titolo')}</h2>
+        <div data-visite-con-inviate>
+          <p class="visite__numero" data-visite-totale="inviate"></p>
+          <p class="visite__confronto" data-visite-confronto="inviate"></p>
+          <p class="visite__nota" data-visite-ogni></p>
+          <ul class="visite__tipi" data-visite-tipi></ul>
+        </div>
+        <p class="visite__vuoto" data-visite-senza-inviate hidden>{t('area.visite.inviate.zero')}</p>
+        <a class="visite__link" href="/area-artista/posta">{t('area.visite.inviate.apri')}</a>
+      </section>
+
+      <section class="visite__scheda" data-visite-scheda="provenienze" aria-labelledby="visite-provenienze">
+        <h2 id="visite-provenienze">{t('area.visite.provenienze.titolo')}</h2>
+        <p class="visite__nota">{t('area.visite.provenienze.nota')}</p>
+        <ol class="visite__elenco" data-visite-elenco="provenienze"></ol>
+        <p class="visite__vuoto" data-visite-vuoto="provenienze" hidden>{t('area.visite.provenienze.vuoto')}</p>
+      </section>
+
+      <section class="visite__scheda" data-visite-scheda="quadri" aria-labelledby="visite-quadri">
+        <h2 id="visite-quadri">{t('area.visite.quadri.titolo')}</h2>
+        <p class="visite__nota">{t('area.visite.quadri.nota')}</p>
+        <ol class="visite__elenco" data-visite-elenco="quadri"></ol>
+        <p class="visite__vuoto" data-visite-vuoto="quadri" hidden>{t('area.visite.quadri.vuoto')}</p>
+      </section>
+
+      <section class="visite__scheda" data-visite-scheda="campagne" aria-labelledby="visite-campagne">
+        <h2 id="visite-campagne">{t('area.visite.campagne.titolo')}</h2>
+        <p class="visite__nota" data-visite-nota="campagne">{t('area.visite.campagne.nota')}</p>
+        <ol class="visite__elenco" data-visite-elenco="campagne"></ol>
+        <p class="visite__vuoto" data-visite-vuoto="campagne" hidden>{t('area.visite.campagne.vuoto')}</p>
+        <details data-visite-crea>
+          <summary>{t('area.visite.campagne.crea')}</summary>
+          <form class="visite__crea">
+            <label for="visite-nome">{t('area.visite.campagne.nome')}</label>
+            <input id="visite-nome" name="nome" type="text" maxlength="60" autocomplete="off" aria-describedby="visite-esempio" />
+            <p id="visite-esempio" class="visite__nota">{t('area.visite.campagne.esempio')}</p>
+            <label for="visite-pagina">{t('area.visite.campagne.pagina')}</label>
+            <select id="visite-pagina" name="pagina">
+              {DESTINAZIONI.map((p) => <option value={p}>{nomePagina(p)}</option>)}
+            </select>
+            <div data-visite-link-pronto hidden>
+              <p class="visite__etichetta" id="visite-link">{t('area.visite.campagne.link')}</p>
+              <output for="visite-nome visite-pagina" aria-labelledby="visite-link" data-visite-link></output>
+              <button type="submit" class="visite__pulsante">{t('area.visite.campagne.copia')}</button>
+            </div>
+            <p role="status" data-visite-copiato></p>
+          </form>
+        </details>
+      </section>
+
+      <section class="visite__scheda" data-visite-scheda="pagine" aria-labelledby="visite-pagine">
+        <h2 id="visite-pagine">{t('area.visite.pagine.titolo')}</h2>
+        <p class="visite__nota">{t('area.visite.pagine.nota')}</p>
+        <ol class="visite__elenco" data-visite-elenco="pagine"></ol>
+        <p class="visite__vuoto" data-visite-vuoto="pagine" hidden>{t('area.visite.pagine.vuoto')}</p>
+      </section>
+
+      <details class="visite__come">
+        <summary>{t('area.visite.come.titolo')}</summary>
+        <p class="visite__nota">{t('area.visite.come')}</p>
+      </details>
+    </div>
+  </div>
+</AreaArtistaLayout>
+
+<script>
+  import { initVisitePagina } from '../../lib/visite-pagina-client.mjs';
+
+  initVisitePagina();
+</script>

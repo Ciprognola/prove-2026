@@ -1,0 +1,198 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { TESTI } from '../worker/testi-prova.mjs';
+import { CHIAVI_RISPOSTA, componiRisposta, datiPagamento } from './posta-email.mjs';
+import { altrePersone, controllaRisposta, formattaEuro, giornoItaliano, haScritto, leggiImporto, momento, momentoBreve, sceltePerOfferta, statoVoce } from './posta.mjs';
+
+const ORA = Date.parse('2026-12-22T04:10:00Z');
+const ID = '11111111-1111-4111-8111-111111111111';
+const ID2 = '22222222-2222-4222-8222-222222222222';
+const fra = (ore) => new Date(ORA + ore * 3_600_000).toISOString();
+
+test('amounts: as an Italian writes them, cents only when there are some', () => {
+  for (const [scritto, atteso] of [['250', 250], ['1.250', 1250], ['1.250,50', 1250.5], ['1250,5', 1250.5], ['150.5', 150.5], [' 300 € ', 300], ['0,01', 0.01]]) assert.equal(leggiImporto(scritto), atteso, scritto);
+  for (const no of ['', '0', '-5', 'abc', '1.25.0', '10,555', '1e3', '999999999', null]) assert.equal(leggiImporto(no), null, String(no));
+  for (const [n, atteso] of [[1250, '1.250 €'], ['150.50', '150,50 €'], [0.05, '0,05 €'], ['1000000.10', '1.000.000,10 €'], [null, null]]) assert.equal(formattaEuro(n), atteso);
+});
+
+test('moments are in Italian time, summer and winter, and the sale day too', () => {
+  assert.equal(momento('2026-12-22T04:10:00Z'), 'martedì 22 dicembre alle 05:10');
+  assert.equal(momento('2026-07-01T22:30:00Z'), 'giovedì 2 luglio alle 00:30');
+  assert.equal(momento(null), '');
+  const ora = new Date('2026-12-22T22:30:00Z');
+  assert.equal(momentoBreve('2026-12-22T04:10:00Z', ora), '05:10');
+  assert.equal(momentoBreve('2026-12-21T04:10:00Z', ora), '21 dic');
+  assert.equal(momentoBreve(null, ora), '');
+  assert.equal(giornoItaliano('2026-12-31T23:30:00Z'), '2027-01-01');
+});
+
+test("another person's offer: sold, reserved, still payable, or nothing", () => {
+  const tenuta = (r, p) => ({ stato: 'accettata', riservata_fino: fra(r), pagabile_fino: fra(p), richiesta_id: ID });
+  assert.equal(altrePersone([{ stato: 'pagata' }], ORA).vincolo, 'venduto');
+  assert.deepEqual(altrePersone([tenuta(1, 200), { stato: 'inviata' }], ORA), { vincolo: 'riservato', fino: fra(1), richiesta: ID, inAttesa: 1 });
+  assert.equal(altrePersone([tenuta(-1, 200)], ORA).vincolo, 'pagabile');
+  assert.equal(altrePersone([tenuta(-300, -1)], ORA).vincolo, null);
+});
+
+test('only the possible answers are offered', () => {
+  const o = (extra) => ({ stato: 'inviata', offerta_eur: '100.00', domanda: null, altre: { vincolo: null }, ...extra });
+  assert.deepEqual(sceltePerOfferta(o(), ORA), ['accettata', 'controproposta', 'rifiutata']);
+  assert.deepEqual(sceltePerOfferta(o({ offerta_eur: null }), ORA), ['controproposta', 'rifiutata']);
+  assert.deepEqual(sceltePerOfferta(o({ altre: { vincolo: 'riservato' }, domanda: 'Quanto pesa?' }), ORA), ['rifiutata', 'chiarimento']);
+  assert.deepEqual(sceltePerOfferta(o({ altre: { vincolo: 'pagabile' } }), ORA), ['accettata', 'controproposta', 'rifiutata']);
+  assert.deepEqual(sceltePerOfferta(o({ stato: 'accettata', riservata_fino: fra(1), pagabile_fino: fra(200) }), ORA), ['rifiutata', 'pagata']);
+  assert.deepEqual(sceltePerOfferta(o({ stato: 'accettata', riservata_fino: fra(-300), pagabile_fino: fra(-1) }), ORA), []);
+  assert.deepEqual(sceltePerOfferta(o({ stato: 'pagata' }), ORA), []);
+});
+
+test('where a request stands in the inbox', () => {
+  assert.equal(statoVoce({ status: 'new' }), 'nuova');
+  assert.equal(statoVoce({ status: 'new', aggiornata_il: fra(0) }), 'aggiornata');
+  assert.equal(statoVoce({ status: 'read' }), 'da-rispondere');
+  assert.equal(statoVoce({ status: 'answered', offerte: [{ stato: 'accettata' }, { stato: 'inviata' }] }), 'da-completare');
+  assert.equal(statoVoce({ status: 'answered', offerte: [{ stato: 'rifiutata', domanda: 'x', domanda_chiusa_il: null }] }), 'da-completare');
+  assert.equal(statoVoce({ status: 'answered', offerte: [{ stato: 'rifiutata' }] }), 'risposta');
+  assert.equal(statoVoce({ status: 'answered' }), 'risposta');
+  assert.equal(statoVoce({ status: 'archived' }), 'archiviata');
+});
+
+test('an answer is checked before it leaves', () => {
+  const base = { id: ID, richiesta: ID2, tipo: 'acquisto', testo: null, esiti: [] };
+  const esito = (e, extra = {}) => controllaRisposta({ ...base, esiti: [{ offerta: ID, ...e }], ...extra });
+  assert.equal(esito({ risposta: 'accettata' }).errore, null);
+  assert.deepEqual(esito({ risposta: 'rifiutata', testo: '  ' }), { errore: 'testo', offerta: ID });
+  assert.equal(esito({ risposta: 'rifiutata' }, { testo: 'Lo tengo io' }).errore, null);
+  assert.deepEqual(esito({ risposta: 'chiarimento' }), { errore: 'testo', offerta: ID });
+  for (const importo_eur of [null, 0, '100', NaN, 1e12]) assert.equal(esito({ risposta: 'controproposta', importo_eur }).errore, 'importo');
+  assert.equal(esito({ risposta: 'superata' }).errore, 'risposta');
+  assert.equal(esito({ risposta: 'accettata', testo: 'x'.repeat(2001) }).errore, 'lungo');
+  assert.equal(controllaRisposta(base).errore, 'vuota');
+  assert.equal(controllaRisposta({ ...base, testo: 'x'.repeat(4001) }).errore, 'lungo');
+  assert.equal(controllaRisposta({ ...base, esiti: [{ offerta: ID, risposta: 'accettata' }, { offerta: ID, risposta: 'accettata' }] }).errore, 'risposta');
+  assert.equal(controllaRisposta({ ...base, tipo: 'messaggio', testo: 'Ciao', risposta: 'accettata' }).errore, 'risposta');
+  const comm = { ...base, tipo: 'commissione' };
+  assert.equal(controllaRisposta({ ...comm, risposta: 'rifiutata' }).errore, 'testo');
+  assert.equal(controllaRisposta({ ...comm, risposta: 'controproposta' }).errore, 'importo');
+  assert.equal(controllaRisposta({ ...comm, risposta: 'accettata' }).errore, null);
+  for (const storto of [{ id: 'x' }, { richiesta: "1' or 1" }, { tipo: 'altro' }, { testo: 5 }, { esiti: 'x' }, { esiti: [null] }]) assert.equal(controllaRisposta({ ...base, testo: 'a', ...storto }).errore, 'risposta', JSON.stringify(storto));
+});
+
+// ---- The email ----
+
+const chi = { nome: 'Mario', conAccount: false };
+const riga = (extra) => ({ tipo: 'richiesta', creato_il: '2026-12-22T04:10:00Z', testo: null, esiti: null, importo_eur: null, ...extra });
+
+test('every email string exists and no placeholder is left in any email', () => {
+  for (const k of CHIAVI_RISPOSTA) assert.ok(TESTI[k], k);
+  const esiti = ['accettata', 'controproposta', 'rifiutata', 'pagata', 'chiarimento'].map((risposta) => ({ offerta: ID, titolo: 'Everest', risposta, importo_eur: 100, testo: 'x' }));
+  for (const r of [riga({ esiti }), riga({ tipo: 'superata', esiti }), riga({ tipo: 'messaggio', testo: 'Ciao' }), ...['accettata', 'controproposta', 'rifiutata', 'pagata'].map((tipo) => riga({ tipo, testo: 'x', importo_eur: 100 }))]) {
+    const { subject, text } = componiRisposta(r, { ...chi, conAccount: true, data: ORA, messaggio: 'Buongiorno', domande: { [ID]: 'Quanto pesa?' }, pagamento: datiPagamento(TESTI), link: 'https://example.com' }, TESTI);
+    assert.doesNotMatch(subject + text, /\{\w+\}|undefined|null/);
+  }
+});
+
+const PAGAMENTO = datiPagamento(TESTI);
+
+test('one email with an outcome per painting, the 72 hours once, never the 14 days (D291)', () => {
+  const { subject, text } = componiRisposta(
+    riga({
+      testo: 'Grazie per avermi scritto!',
+      esiti: [
+        { offerta: ID, titolo: 'Everest', risposta: 'accettata', importo_eur: 250, testo: 'Pesa due chili.' },
+        { offerta: ID2, titolo: 'Barca', risposta: 'rifiutata', importo_eur: null, testo: 'Lo tengo io.' },
+      ],
+    }),
+    { ...chi, domande: { [ID]: 'Quanto pesa?', [ID2]: null }, pagamento: PAGAMENTO },
+    TESTI,
+  );
+  assert.equal(subject, 'La mia risposta alla tua richiesta');
+  assert.match(text, /^Ciao Mario,\n\nGrazie per avermi scritto!\n\n.*«Everest».*250 €.*\nMi hai chiesto: "Quanto pesa\?"\nPesa due chili\.\n\n.*«Barca».*\nLo tengo io\.\n\n/);
+  assert.equal(text.split('72 ore').length, 2);
+  assert.match(text, /torna in vendita/);
+  assert.doesNotMatch(text, /14 giorni/);
+});
+
+test('an accept says how to pay and how to tell her; two paintings add up (D292)', () => {
+  const uno = { offerta: ID, titolo: 'Everest', risposta: 'accettata', importo_eur: 250 };
+  const link = 'https://example.com/accedi/#richiesta=1';
+  const conAccount = componiRisposta(riga({ esiti: [uno, { offerta: ID2, titolo: 'Barca', risposta: 'controproposta', importo_eur: 100.5 }] }), { ...chi, conAccount: true, pagamento: PAGAMENTO, link }, TESTI).text;
+  for (const parte of [PAGAMENTO.iban, PAGAMENTO.paypal, PAGAMENTO.intestatario, link, '350,50 €', '«Everest», «Barca»']) assert.ok(conAccount.includes(parte), parte);
+  const ospite = componiRisposta(riga({ esiti: [uno] }), { ...chi, pagamento: PAGAMENTO, link: null }, TESTI).text;
+  assert.match(ospite, /rispondendo a questa email/);
+  assert.doesNotMatch(ospite, /In tutto|Ho pagato/);
+  for (const r of [riga({ esiti: [{ ...uno, risposta: 'rifiutata', testo: 'No' }] }), riga({ esiti: [{ ...uno, risposta: 'pagata' }] }), riga({ tipo: 'messaggio', testo: 'Ciao' })]) assert.ok(!componiRisposta(r, { ...chi, pagamento: PAGAMENTO }, TESTI).text.includes(PAGAMENTO.iban));
+});
+
+test('a commission has the payment, not the 72 hours (D216)', () => {
+  const { text } = componiRisposta(riga({ tipo: 'accettata', importo_eur: 300 }), { ...chi, pagamento: PAGAMENTO }, TESTI);
+  assert.ok(text.includes(PAGAMENTO.iban));
+  assert.doesNotMatch(text, /72 ore|14 giorni/);
+});
+
+test('the payment details are placeholders nobody can pay to, until the PO sets the real ones', () => {
+  // Fails when the real values arrive: then delete this test (D291).
+  assert.match(PAGAMENTO.iban, /^IT00/);
+  assert.match(PAGAMENTO.paypal, /@example\.com$/);
+});
+
+test('a payment to check keeps the request open for Marina (D292)', () => {
+  const o = { stato: 'accettata', domanda: null };
+  assert.equal(statoVoce({ status: 'answered', offerte: [o] }), 'risposta');
+  assert.equal(statoVoce({ status: 'answered', offerte: [{ ...o, pagamento_il: ORA }] }), 'da-completare');
+  assert.equal(statoVoce({ status: 'answered', offerte: [{ ...o, stato: 'pagata', pagamento_il: ORA }] }), 'risposta');
+  assert.equal(statoVoce({ status: 'answered', stato: 'accettata', pagamento_il: ORA }), 'da-completare');
+});
+
+test('the edited email needs a subject and a text, on one line and within limits (D290)', () => {
+  const con = (email) => controllaRisposta({ id: ID, tipo: 'messaggio', richiesta: ID2, testo: 'Ciao', email }).errore;
+  assert.equal(con({ oggetto: 'Ciao', corpo: 'Ciao' }), null);
+  assert.equal(con({ oggetto: ' ', corpo: 'Ciao' }), 'email_vuota');
+  assert.equal(con({ oggetto: 'Ciao', corpo: '\n' }), 'email_vuota');
+  assert.equal(con({ oggetto: 'a'.repeat(201), corpo: 'x' }), 'lungo');
+  assert.equal(con({ oggetto: 'a', corpo: 'x'.repeat(12_001) }), 'lungo');
+  for (const storta of [null, 'x', { oggetto: 'a' }, { oggetto: 'a\nBcc: x', corpo: 'x' }]) assert.equal(con(storta), 'risposta');
+});
+
+test('a missed painting is named without saying who has it; a plain reply quotes the message', () => {
+  assert.match(componiRisposta(riga({ tipo: 'superata', esiti: [{ titolo: 'Everest' }, { titolo: 'Barca' }] }), chi, TESTI).text, /«Everest», «Barca»/);
+  const { text } = componiRisposta(riga({ tipo: 'messaggio', testo: 'Sì!' }), { ...chi, data: '2026-12-20T10:00:00Z', messaggio: 'Prima riga\r\nseconda {nome}' }, TESTI);
+  assert.match(text, /Sì!/);
+  assert.ok(text.endsWith('Il tuo messaggio del 20 dicembre 2026:\n> Prima riga\n> seconda {nome}\n'));
+});
+
+test('what a visitor or Marina typed is never read as a placeholder', () => {
+  const { text } = componiRisposta(riga({ esiti: [{ offerta: ID, titolo: 'A', risposta: 'chiarimento', testo: '{nome} {importo}' }] }), { ...chi, nome: '{domanda}', domande: { [ID]: '$& {domanda}' } }, TESTI);
+  assert.match(text, /Ciao \{domanda\},/);
+  assert.match(text, /\{nome\} \{importo\}/);
+  assert.match(text, /"\$& \{domanda\}"/);
+});
+
+test('the answer to a discounted painting: taken off, already counted, or still theirs (0.9-T3)', () => {
+  const sconti = { [ID]: { tipi: ['quadri'], percento: 15, prezzo_eur: 150, sconto_eur: 22.5, totale_eur: 127.5 } };
+  const testo = (esito, altro = { sconti }) => componiRisposta(riga({ esiti: [{ offerta: ID, titolo: 'Everest', ...esito }] }), { ...chi, ...altro }, TESTI).text;
+  const no = testo({ risposta: 'rifiutata', testo: 'Lo tengo io.' });
+  assert.ok(no.indexOf('Lo tengo io.') < no.indexOf('resta tuo'), 'her reason stays next to the no');
+  assert.match(testo({ risposta: 'accettata', importo_eur: 127.5 }), /Il prezzo è 127,50 €\.\nHo già tolto il tuo sconto del 15%: senza sconto costa 150 €\./);
+  assert.match(testo({ risposta: 'controproposta', importo_eur: 120 }), /120 €\.\nIl tuo sconto del 15% è già compreso\./);
+  assert.match(testo({ risposta: 'rifiutata', testo: 'No' }), /resta tuo/);
+  for (const e of [{ risposta: 'pagata', importo_eur: 127.5 }, { risposta: 'chiarimento', testo: 'Sì' }]) assert.doesNotMatch(testo(e), /sconto/);
+  assert.doesNotMatch(testo({ risposta: 'accettata', importo_eur: 150 }, {}), /sconto/);
+});
+
+test('who has an account is sent to their request, never to a reply by email; who has none can only reply (D377)', () => {
+  const righe = [{ tipo: 'messaggio', testo: 'Ciao' }, { tipo: 'rifiutata', testo: 'No' }, { tipo: 'controproposta', importo_eur: 90 }];
+  for (const riga of righe) {
+    const testo = (extra) => componiRisposta(riga, { nome: 'Vera', data: '2026-12-22T10:00:00Z', ...extra }, TESTI).text;
+    const con = testo({ conAccount: true, link: 'https://sito/r' });
+    assert.ok(con.includes('https://sito/r') && !/rispondi a questa email|rispondendo a questa/.test(con), con);
+    assert.match(testo({ conAccount: false, link: null }), /rispondi a questa email|rispondendo a questa/);
+  }
+});
+
+test("the last word: the customer's, until she answers (D377)", () => {
+  const il = (giorno, extra) => ({ creato_il: `2026-12-${giorno}T10:00:00Z`, ...extra });
+  assert.equal(haScritto({}), false);
+  assert.equal(haScritto({ scritti: [il(10)], inviate: [il(11, { tipo: 'superata' })] }), true);
+  assert.equal(haScritto({ scritti: [il(10)], inviate: [il(11, { tipo: 'messaggio' })] }), false);
+  assert.equal(haScritto({ scritti: [il(10), il(12)], inviate: [il(11, { tipo: 'messaggio' })] }), true);
+});

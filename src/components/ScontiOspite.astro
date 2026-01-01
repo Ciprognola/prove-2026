@@ -1,0 +1,185 @@
+---
+// The popup for a guest who earned a 5% (0.9-T16, D375), once per page (BaseLayout):
+// the email it asks for gets an account with the discount in it. Without JS nothing
+// is earned, so it never shows. sconti-ospite-client.mjs opens and sends it.
+import { getCollection } from 'astro:content';
+import { pagineDiario } from '../lib/diario';
+import { t, tPrefisso } from '../lib/strings';
+
+const quadri = (await getCollection('quadri')).filter((q) => q.data.pubblicato).map((q) => q.data.slug);
+const pagine = (await pagineDiario()).map((p) => p.id);
+const dati = { testi: tPrefisso('sconti.ospite.'), pubblicati: { quadri, pagine } };
+---
+
+<dialog class="sconti-ospite" data-sconti-ospite={JSON.stringify(dati)} aria-labelledby="sconti-ospite-titolo">
+  <div class="sconti-ospite__testa">
+    <h2 id="sconti-ospite-titolo" data-ospite-titolo></h2>
+    <button type="button" data-ospite-chiudi aria-label={t('sconti.ospite.chiudi')}>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+    </button>
+  </div>
+  <form data-ospite-form novalidate>
+    <p><strong data-ospite-perche></strong> {t('sconti.ospite.intro')}</p>
+    <label for="sconti-ospite-email">{t('sconti.ospite.email')}</label>
+    <input id="sconti-ospite-email" name="email" type="email" autocomplete="email" maxlength="254" required aria-describedby="sconti-ospite-errore sconti-ospite-privacy" />
+    <p class="sconti-ospite__errore" id="sconti-ospite-errore" data-ospite-errore role="alert"></p>
+    <p class="sconti-ospite__nota" id="sconti-ospite-privacy">{t('sconti.ospite.privacy')} <a href="/note-legali">{t('footer.note_legali')}</a></p>
+    <div class="sconti-ospite__trappola" aria-hidden="true">
+      <label for="sconti-ospite-website">Sito web</label>
+      <input id="sconti-ospite-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+    </div>
+    <div class="sconti-ospite__azioni">
+      <button type="submit" data-ospite-invia>{t('sconti.ospite.invia')}</button>
+      <button type="button" data-ospite-chiudi>{t('sconti.ospite.dopo')}</button>
+    </div>
+    <p class="sconti-ospite__nota">{t('sconti.ospite.resta')}</p>
+  </form>
+  <p data-ospite-fatto role="status" tabindex="-1" hidden></p>
+</dialog>
+
+<script>
+  import '../lib/sconti-ospite-client.mjs';
+</script>
+
+<style>
+  .sconti-ospite {
+    box-sizing: border-box;
+    width: min(30rem, calc(100% - 2 * var(--space-3)));
+    max-height: calc(100dvh - 2 * var(--space-3));
+    margin: auto;
+    padding: var(--space-3) var(--space-4) var(--space-4);
+    border: 0;
+    border-radius: 0.5rem;
+    background: var(--color-bg);
+    color: var(--color-text);
+    overflow-y: auto;
+  }
+
+  .sconti-ospite::backdrop {
+    background: color-mix(in srgb, var(--color-ink) 55%, transparent);
+  }
+
+  .sconti-ospite__testa {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+  }
+
+  .sconti-ospite__testa h2 {
+    margin: 0;
+    font-size: 1.375rem;
+  }
+
+  .sconti-ospite__testa button {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-text);
+    cursor: pointer;
+  }
+
+  .sconti-ospite svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+
+  .sconti-ospite form:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .sconti-ospite p {
+    margin: 0;
+  }
+
+  .sconti-ospite [data-ospite-fatto] {
+    overflow-wrap: anywhere;
+  }
+
+  .sconti-ospite label {
+    margin-top: var(--space-2);
+    font-weight: 600;
+  }
+
+  .sconti-ospite input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    padding: var(--space-2);
+    border: 1px solid var(--color-wood);
+    border-radius: 0.25rem;
+    background: var(--color-paper);
+    color: var(--color-text);
+    font: inherit;
+  }
+
+  .sconti-ospite__errore {
+    color: var(--color-accent);
+    font-weight: 600;
+  }
+
+  .sconti-ospite__errore:empty {
+    display: none;
+  }
+
+  .sconti-ospite__nota {
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+  }
+
+  .sconti-ospite__trappola {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .sconti-ospite__azioni {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-top: var(--space-2);
+  }
+
+  .sconti-ospite__azioni button {
+    min-height: 44px;
+    padding: var(--space-2) var(--space-4);
+    border: 0;
+    border-radius: 0.25rem;
+    background: var(--color-accent);
+    color: var(--color-paper);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .sconti-ospite__azioni button[type='button'] {
+    padding: 0;
+    background: none;
+    color: var(--color-wood);
+    text-decoration: underline;
+  }
+
+  .sconti-ospite button:disabled {
+    opacity: 0.7;
+    cursor: progress;
+  }
+
+  .sconti-ospite :is(input, button, a, [tabindex]):focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+</style>
