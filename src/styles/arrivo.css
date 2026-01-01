@@ -1,0 +1,14 @@
+/* Coming in from the hall (0.9.3-T3, D477): what hangs or stands in the room is there but unseen until the
+   walk has ended, then it comes into focus. The classes are set by the pages' head scripts and arrivo.mjs. */
+html.arrivo-attesa [data-sfuma] {
+  opacity: 0 !important;
+}
+html.arrivo-sfuma [data-sfuma] {
+  animation: arrivo-sfuma 900ms cubic-bezier(0.2, 0.6, 0.3, 1) backwards;
+}
+@keyframes arrivo-sfuma {
+  from {
+    opacity: 0;
+    filter: blur(18px);
+  }
+}

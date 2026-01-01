@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Journey review</title>
+<meta name="claude:search" content="A review checklist of every journey on a painter's website, grouped by release and chunk. Each journey says what should happen, shows the test result and a short video, and has an approve button and a comment field. Terracotta and cream, made for a phone. Also: test plan, acceptance checklist.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Work+Sans:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f0ed,#241512);--ink:light-dark(#522d22,#f4e6dc);--soft:light-dark(#7b5e55,#cdb0a2);--top:light-dark(#e4c0ae,#3d231c);--card:light-dark(#fff,#321d18);--line:light-dark(#d8c8c2,#5b3a30);--act:light-dark(#ab514e,#e08f86);--onact:light-dark(#fff,#241512);--ok:light-dark(#505030,#c3c48c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:130px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Work Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:600;line-height:1.1;margin:0}
+h1{font-size:34px}h2{font-size:28px}h3{font-size:20px}
+p{margin:0;max-width:68ch}
+.in{max-width:860px;margin:0 auto;padding-inline:16px}
+header{background:var(--top);padding-block:28px 22px}
+header p{margin-top:10px}
+nav{position:sticky;top:0;z-index:2;background:var(--top);border-bottom:1px solid var(--line)}
+nav .in{padding-block:8px;display:grid;gap:8px}
+.tabs{display:flex;gap:6px;overflow-x:auto}
+button{font:inherit;font-weight:600;color:var(--ink);background:none;border:1.5px solid var(--ink);border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer}
+button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.tabs button{flex:none;border-color:transparent}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.filter{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:15px}
+.filter label{display:flex;gap:8px;align-items:center;min-height:32px}
+.filter input{width:20px;height:20px;accent-color:var(--act)}
+main{padding-block:26px 80px}
+main>p{margin-top:8px}
+details.g{border-top:1px solid var(--line);margin-top:0}
+details.g:first-of-type{margin-top:22px}
+summary{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:16px 0;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary span{font-size:14px;color:var(--soft);text-align:end;flex:none}
+.g>p{color:var(--soft);margin-bottom:14px}
+.v{background:var(--card);border-radius:12px;padding:16px;margin-bottom:12px;display:grid;gap:10px}
+.v.si{box-shadow:inset 0 0 0 2px var(--ok)}
+.v h4{margin:0;font-size:17px;line-height:1.3}
+.v h4 small{font-size:14px;color:var(--soft);font-weight:600;margin-inline-end:6px}
+.e b{font-weight:600}
+.r{font-size:15px;color:var(--soft)}
+.r.fail{color:var(--act)}
+video{width:100%;max-height:70vh;background:#1a0f0c;border-radius:8px;display:block}
+figure{margin:0}figcaption{font-size:14px;color:var(--soft);margin-top:4px}
+.a{display:flex;gap:8px;flex-wrap:wrap}
+.a .ok[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:var(--bg)}
+textarea{width:100%;min-height:84px;font:inherit;color:inherit;background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:10px}
+.s{font-size:14px;color:var(--soft);min-height:1.4em}
+.all{margin:4px 0 22px}
+table{border-collapse:collapse;width:100%;font-size:15px;margin-bottom:14px}
+td{padding:8px 10px 8px 0;border-top:1px solid var(--line);vertical-align:top}td:first-child{font-weight:600;width:28%}
+#avviso{padding:12px 16px;background:var(--act);color:var(--onact)}
+@media(max-width:480px){h1{font-size:30px}h2{font-size:24px}summary{flex-direction:column;gap:2px}summary span{text-align:start}}
+</style>
+</head>
+<body>
+<div id="avviso" role="status" hidden></div>
+<header><div class="in"><h1>Every journey, before the launch</h1><p>Open a chunk, watch the videos, press Approve or write what is wrong. Everything saves by itself and reaches Claude.</p></div></header>
+<nav aria-label="Releases"><div class="in"><div class="tabs" id="tabs"></div><div class="filter"><label><input type="checkbox" id="pronti"> Only what waits for me</label><span id="conto"></span></div></div></nav>
+<main class="in" id="corpo"><p>Loading the journeys…</p></main>
+<script type="module">
+{
+const el=(t,p={},...f)=>{const n=document.createElement(t);for(const[k,v]of Object.entries(p))k in n?n[k]=v:n.setAttribute(k,v);n.append(...f.filter(x=>x!=null));return n};
+const $=i=>document.getElementById(i);
+const FATTO=['passed','fixed'];
+const NOMI={passed:'Tested, works as described',fixed:'Failed at first, now fixed and works',failed:'Fails, being fixed',blocked:'Could not be tested yet',testing:'Being tested'};
+const ris=new Map(),mie=new Map(),carte=new Map(),gruppi=[];
+let rilasci=[],ora=null,db=null,conMie=false;
+const avviso=t=>{$('avviso').textContent=t;$('avviso').hidden=!t};
+const bozza=(id,v)=>{try{if(v===undefined)return localStorage.getItem('bozza.'+id);v===null?localStorage.removeItem('bozza.'+id):localStorage.setItem('bozza.'+id,v)}catch{return null}};
+const daVedere=id=>(id.startsWith('OK')||FATTO.includes(ris.get(id)?.stato))&&!mie.get(id)?.ok;
+
+// One write at a time for each journey; the last one wins.
+const code=new Map();
+function salva(id,campi){
+  const c=carte.get(id),prima=mie.get(id)??{};
+  const nuova={ok:false,commento:'',...prima,...campi,il:new Date().toISOString()};
+  mie.set(id,nuova);disegna(id);conta();
+  if(!db||!conMie){c.s.textContent='Not saved yet: still connecting.';return}
+  c.s.textContent='Saving…';
+  const p=(code.get(id)??Promise.resolve()).then(()=>db.doc('risposte/'+id).set(nuova)).then(()=>{if(mie.get(id)===nuova){c.s.textContent='Saved.';if(c.t.value===nuova.commento)bozza(id,null)}}).catch(()=>{c.s.textContent='Not saved. Check the connection and press again.'});
+  code.set(id,p);
+}
+function carta(v){
+  const ok=el('button',{type:'button',className:'ok'}),com=el('button',{type:'button',textContent:'Comment'});
+  const t=el('textarea',{id:'c-'+v.id,hidden:true,maxLength:4000,placeholder:'What should be different?'});t.setAttribute('aria-label','Comment on '+v.id);
+  const s=el('div',{className:'s',role:'status'}),r=el('p',{className:'r'}),film=el('div');
+  const n=el('article',{className:'v',id:v.id},el('h4',{},el('small',{textContent:v.id}),v.cosa),el('p',{className:'e'},v.atteso),r,film,el('div',{className:'a'},ok,com),t,s);
+  let attesa;const manda=()=>{clearTimeout(attesa);if(t.value!==(mie.get(v.id)?.commento??''))salva(v.id,{commento:t.value})};
+  ok.onclick=()=>salva(v.id,{ok:!mie.get(v.id)?.ok,commento:t.value});
+  com.onclick=()=>{t.hidden=!t.hidden;if(!t.hidden)t.focus()};
+  t.oninput=()=>{bozza(v.id,t.value);s.textContent='';clearTimeout(attesa);attesa=setTimeout(manda,900)};
+  t.onblur=manda;
+  const b=bozza(v.id);if(b){t.value=b;t.hidden=false}
+  carte.set(v.id,{n,ok,com,t,s,r,film,video:''});
+  return n;
+}
+function disegna(id){
+  const c=carte.get(id);if(!c)return;
+  const m=mie.get(id),x=ris.get(id);
+  c.ok.textContent=m?.ok?'Approved':'Approve';c.ok.setAttribute('aria-pressed',String(!!m?.ok));c.n.classList.toggle('si',!!m?.ok);
+  if(m&&document.activeElement!==c.t&&!bozza(id)){c.t.value=m.commento??'';if(m.commento)c.t.hidden=false}
+  c.r.hidden=id.startsWith('OK')&&!x;
+  c.r.textContent=x?[NOMI[x.stato]??'',x.nota].filter(Boolean).join('. '):'Not tested yet';
+  c.r.classList.toggle('fail',x?.stato==='failed');
+  const filmati=(x?.video??[]).filter(f=>/^\/_blob\/|^https:\/\//.test(f.url)),chiave=JSON.stringify(filmati);
+  if(chiave!==c.video){c.video=chiave;c.film.replaceChildren(...filmati.map(f=>{const w=el('video',{src:f.url,controls:true,preload:'none',playsInline:true,muted:true});if(f.poster)w.poster=f.poster;return el('figure',{},w,f.nome?el('figcaption',{textContent:f.nome}):null)}))}
+}
+function conta(){
+  const solo=$('pronti').checked;
+  let tutti=0,si=0,attesa=0;
+  for(const g of gruppi){
+    const ids=g.voci.map(v=>v.id),ok=ids.filter(i=>mie.get(i)?.ok).length,w=ids.filter(daVedere).length;
+    tutti+=ids.length;si+=ok;attesa+=w;
+    g.conto.textContent=ids.length?`${ok} of ${ids.length} approved${w?`, ${w} to review`:''}`:'';
+    g.tutti.hidden=w<2;g.tutti.textContent=`Approve the ${w} that wait here`;
+    for(const i of ids)carte.get(i).n.hidden=solo&&!daVedere(i)&&document.activeElement!==carte.get(i).t;
+    g.n.hidden=solo&&!w;
+  }
+  $('conto').textContent=`${si} of ${tutti} approved, ${attesa} to review`;
+}
+function mostra(nome){
+  ora=rilasci.find(r=>r.nome===nome)??rilasci[0];carte.clear();gruppi.length=0;
+  for(const b of $('tabs').children)b.setAttribute('aria-pressed',String(b.dataset.n===ora.nome));
+  const parti=ora.gruppi.map((g,i)=>{
+    const conto=el('span'),tutti=el('button',{type:'button',className:'all',hidden:true});
+    const righe=g.altro.length?el('table',{},...g.altro.map(r=>el('tr',{},...r.map(c=>el('td',{textContent:c}))))):null;
+    const n=el('details',{className:'g',open:i===0},el('summary',{},el('h3',{textContent:g.titolo}),conto),g.testo?el('p',{textContent:g.testo}):null,righe,...g.voci.map(carta),tutti);
+    tutti.onclick=()=>{for(const v of g.voci)if(daVedere(v.id))salva(v.id,{ok:true,commento:carte.get(v.id).t.value})};
+    gruppi.push({voci:g.voci,conto,tutti,n});return n;
+  });
+  $('corpo').replaceChildren(el('h2',{textContent:ora.nome==='confirm'?ora.titolo:`${ora.nome} · ${ora.titolo}`}),...parti);
+  for(const id of carte.keys())disegna(id);conta();
+}
+const ancora=r=>r.nome==='confirm'?'confirm':'r'+r.nome.replaceAll('.','');
+const daIndirizzo=()=>rilasci.find(r=>'#'+ancora(r)===location.hash)?.nome;
+$('pronti').onchange=conta;
+rilasci=await(await fetch('journeys.json')).json();
+$('tabs').append(...rilasci.map(r=>{const b=el('button',{type:'button',textContent:r.nome==='confirm'?'Confirm':r.nome});b.dataset.n=r.nome;b.onclick=()=>{history.replaceState(null,'','#'+ancora(r));mostra(r.nome)};return b}));
+addEventListener('hashchange',()=>{const n=daIndirizzo();if(n)mostra(n)});
+mostra(daIndirizzo()??rilasci[0].nome);
+const tardi=setTimeout(()=>avviso('Your approvals are not loaded yet. Reload the page if this stays.'),12000);
+db=await window.claude?.use('db');
+if(!db){clearTimeout(tardi);avviso('Open this page signed in to Claude: without it nothing can be saved.')}
+else{
+  const segui=(nome,mappa,poi)=>db.collection(nome).onSnapshot(q=>{for(const d of q.docs){const v=d.data();if(mappa===mie&&(mie.get(d.id)?.il??'')>(v.il??''))continue;mappa.set(d.id,v);disegna(d.id)}poi?.();conta()},()=>avviso('The connection was lost. Reload the page.'));
+  segui('risultati',ris);
+  segui('risposte',mie,()=>{conMie=true;clearTimeout(tardi);avviso('')});
+}
+}
+</script>
+</body>
+</html>

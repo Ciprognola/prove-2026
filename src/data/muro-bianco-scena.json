@@ -1,0 +1,64 @@
+{
+  "orientations": {
+    "orizzontale": {
+      "image": { "file": "A-0.4-01-parete-bianca.png", "width": 5504, "height": 3072 },
+      "focus": [50, 50],
+      "band": { "beamBottom": 0.0703, "skirtingTop": 0.9222 },
+      "eyeLine": 0.42,
+      "fill": { "h": 0.52, "w": 0.72 }
+    },
+    "verticale": {
+      "image": { "file": "A-0.4-01-parete-bianca-verticale.png", "width": 3072, "height": 5504 },
+      "focus": [50, 50],
+      "band": { "beamBottom": 0.1421, "skirtingTop": 0.8477 },
+      "eyeLine": 0.42,
+      "fill": { "h": 0.52, "w": 0.72 }
+    }
+  },
+  "eyeHeightCm": 155,
+  "spacing": { "marginPx": 32 },
+  "input": { "swipePx": 40, "wheelStep": 30 },
+  "walk": { "durationMs": 3000, "easing": "easeInOutSine", "reducedMotionMs": 400 },
+  "zoom": { "durationMs": 1800, "easing": "easeInOutSine", "reducedMotionMs": 250, "uiFadeMs": 250, "minimoOfferto": 1.5, "dprMassimo": 2, "fitMargin": { "w": 0.96, "h": 0.92 } },
+  "vista": {
+    "stackBelowAspect": 1.05,
+    "layouts": {
+      "side": { "painting": [0.03, 0.05, 0.6, 0.95], "panel": [0.62, 0.08, 0.97, 0.92] },
+      "stacked": { "painting": [0.05, 0.03, 0.95, 0.5], "panel": [0.04, 0.52, 0.96, 0.98] }
+    }
+  },
+  "saltaA": {
+    "progressiveUnlock": false,
+    "unlockAfterSeen": 3,
+    "minPaintings": 3,
+    "maxWalkSteps": 2,
+    "twoStepWalkMs": 4500,
+    "fadeOutMs": 350,
+    "fadeInMs": 450,
+    "reducedMotionFadeMs": 300,
+    "appearMs": 400
+  },
+  "animali": {
+    "attivi": true,
+    "startDelayMs": 2500,
+    "gapMs": { "min": 5000, "max": 12000 },
+    "durataMs": { "min": 25000, "max": 50000 },
+    "weights": { "farfalle": 2, "gechi": 3, "niente": 2 },
+    "reducedMotion": { "appearDelayMs": 1200, "fadeMs": 300 }
+  },
+  "cartellinoSottoPx": 200,
+  "gechi": { "keepOut": { "marginPx": 12 }, "labelMarginCm": 6 },
+  "passaggio": {
+    "count": { "min": 1, "max": 2 },
+    "sizePx": { "orizzontale": 40, "verticale": 26 },
+    "speedPxS": { "min": 90, "max": 160 },
+    "heightShare": [0.1, 0.85],
+    "waveAmpPx": 18,
+    "waveHz": 0.35,
+    "staggerMs": { "min": 600, "max": 1800 },
+    "walkFollow": 0.6,
+    "keepOutMarginPx": 16,
+    "fadeOutMs": 250,
+    "fadeInMs": 400
+  }
+}

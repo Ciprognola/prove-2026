@@ -1,0 +1,131 @@
+---
+// Global contact panel (0.2-T17, D102): a native <dialog> styled as the cart
+// drawer's twin (right-side, sliding), included once in BaseLayout so the
+// nav's "Contatti" and the footer's "Contattami" open it from any page. With
+// JS disabled the link just navigates to /contatti instead — this markup
+// is simply never shown (a <dialog> never opens without `.showModal()`).
+import { t } from '../lib/strings';
+import ContactForm from './ContactForm.astro';
+
+interface Props {
+  page: string;
+}
+
+const { page } = Astro.props;
+---
+
+<dialog class="contact-dialog" data-contact-dialog aria-labelledby="contact-dialog-title">
+  <div class="contact-dialog__panel">
+    <div class="contact-dialog__header">
+      <h2 id="contact-dialog-title">{t('contact.title')}</h2>
+      <button type="button" class="contact-dialog__close" data-contact-dialog-close aria-label={t('contact.close')}>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </div>
+    <ContactForm idPrefix="dialog" page={page} />
+  </div>
+</dialog>
+
+<script>
+  import { initContactDialog } from '../lib/contact-dialog-client.mjs';
+  import { initContactForms } from '../lib/contact-form-client.mjs';
+
+  initContactDialog();
+  initContactForms();
+</script>
+
+<style>
+  /* Same drawer as the cart (CarrelloDrawer.astro): right edge, full height, sliding in. */
+  .contact-dialog {
+    position: fixed;
+    inset: 0 0 0 auto;
+    margin: 0;
+    padding: 0;
+    width: min(26rem, 100%);
+    max-width: 100%;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    background: var(--color-bg);
+    color: var(--color-text);
+    box-shadow: -4px 0 24px rgb(0 0 0 / 0.25);
+    transform: translateX(0);
+    transition:
+      transform 0.25s ease,
+      overlay 0.25s allow-discrete,
+      display 0.25s allow-discrete;
+  }
+  .contact-dialog:not([open]) {
+    transform: translateX(100%);
+  }
+  @starting-style {
+    .contact-dialog[open] {
+      transform: translateX(100%);
+    }
+  }
+  .contact-dialog::backdrop {
+    background: color-mix(in srgb, var(--color-ink) 55%, transparent);
+    transition:
+      opacity 0.25s ease,
+      overlay 0.25s allow-discrete,
+      display 0.25s allow-discrete;
+  }
+  .contact-dialog:not([open])::backdrop {
+    opacity: 0;
+  }
+  @starting-style {
+    .contact-dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .contact-dialog,
+    .contact-dialog::backdrop {
+      transition: none;
+    }
+  }
+
+  .contact-dialog__panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    height: 100%;
+    padding: var(--space-3) var(--space-3) var(--space-4);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .contact-dialog__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .contact-dialog__header h2 {
+    margin: 0;
+    font-size: 1.375rem;
+  }
+
+  .contact-dialog__close {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-text);
+    cursor: pointer;
+  }
+
+  .contact-dialog__close svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+</style>

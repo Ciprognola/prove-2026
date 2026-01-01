@@ -1,0 +1,110 @@
+/* Design tokens, sampled from the approved Esterno and Ingresso frames (0.2-T8).
+   Roles, sources and contrast ratios: docs/design-tokens.md. */
+:root {
+  /* Palette roles (sampled hue, lightness adjusted only where a contrast
+     ratio below required it: ink, accent — see docs/design-tokens.md) */
+  --color-paper: #f4f0ed;
+  --color-surface: #e4c0ae;
+  --color-ink: #522d22;
+  --color-wood: #5b393e;
+  --color-terracotta: #ab7056;
+  --color-accent: #ab514e;
+  --color-leaf: #505030;
+  --color-sky: #7090d0;
+  --color-glow: #ffcf6b;
+
+  /* Semantic aliases used by components */
+  --color-bg: var(--color-paper);
+  --color-bg-raised: var(--color-surface);
+  --color-text: var(--color-ink);
+  --color-text-muted: color-mix(in srgb, var(--color-ink) 75%, var(--color-paper));
+  --color-border: color-mix(in srgb, var(--color-wood) 30%, var(--color-paper));
+  --color-focus: var(--color-accent);
+
+  /* The white wall of "I miei quadri in vendita" (0.4-T3, D83), provisional
+     until the PO approves the look. --cartellino-testo on --cartellino-prezzo
+     is about 11:1. */
+  --muro: #f6f2ec;
+  --muro-ombra: #e3dbd0;
+  --battiscopa: #ece5da;
+  --pavimento: #8a5f3f;
+  --cartellino-prezzo: #f2c744;
+  --cartellino-testo: #2b1b12;
+
+  /* A control on a painted room, while it is pressed (0.9.2-T1, D420). */
+  --hud-premuto: #2b150e;
+
+  /* Spacing scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2.5rem;
+  --space-6: 4rem;
+
+  /* Type */
+  --font-serif: 'Fraunces', serif;
+  --font-sans: 'Work Sans', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-serif);
+  color: var(--color-wood);
+}
+
+a {
+  color: var(--color-accent);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Shared "bright arrival" for a page reached through a scene-transition.mjs
+   zoom (0.2-T12, PO feedback): starts overexposed, almost white, and
+   settles to normal over ~0.8s, instead of a plain fade from white.
+   `prefers-reduced-motion` collapses it to effectively instant via the rule
+   above. Used by /ingresso and the "In arrivo" stub pages. */
+@keyframes scene-arrival-brighten {
+  from {
+    filter: brightness(2.6);
+  }
+  to {
+    filter: brightness(1);
+  }
+}
+
+.scene-arrival-brighten {
+  animation: scene-arrival-brighten 0.8s ease-out both;
+}

@@ -1,0 +1,76 @@
+---
+// The gestore's money (0.9.5-T1): one month at a time, what came in, what went out,
+// and writing a cost. conti-client.mjs fills it; sales come without the customer.
+import '../../styles/area-comune.css';
+import TestaVista from '../../components/TestaVista.astro';
+import AreaArtistaLayout from '../../layouts/AreaArtistaLayout.astro';
+import { t, tPrefisso } from '../../lib/strings';
+
+const testi = { ...tPrefisso('area.gestisci.'), ...tPrefisso('area.visite.') };
+const g = (chiave: string) => t(`area.gestisci.${chiave}`);
+---
+
+<AreaArtistaLayout titolo={t('area.conti.titolo')}>
+  <div class="ges ges--stretta" data-conti data-testi={JSON.stringify(testi)}>
+    <p class="ges__fatto" role="status" data-g="stato"></p>
+
+    <div class="ges__vista" data-vista="" hidden>
+      <a class="ges__primo" href="#spesa">{g('spesa')}</a>
+      <div class="ges__carta ges__vista">
+        <div class="ges__mese">
+          <button type="button" class="ges__indietro" data-g="prima" aria-label={g('mese.prima')}><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M14.5 6l-6 6 6 6" /></svg></button>
+          <h2 aria-live="polite" data-g="mese"></h2>
+          <button type="button" class="ges__indietro" data-g="dopo" aria-label={g('mese.dopo')}><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M9.500 6l6 6-6 6" /></svg></button>
+        </div>
+        <dl class="ges__cifre">
+          {['ricavi', 'spese', 'restano'].map((c) => <div><dt>{g(`conti.${c}`)}</dt><dd data-g={`c-${c}`}></dd></div>)}
+        </dl>
+      </div>
+      <section>
+        <h2>{g('conti.spese')}</h2>
+        <p class="ges__piano" data-g="spese-zero">{g('conti.spese.zero')}</p>
+        <div class="ges__carta" data-g="spese-carta"><ul class="ges__righe" data-g="spese"></ul></div>
+      </section>
+      <section>
+        <h2>{g('conti.vendite')}</h2>
+        <p class="ges__piano" data-g="vendite-zero">{g('conti.vendite.zero')}</p>
+        <div class="ges__carta" data-g="vendite-carta"><ul class="ges__righe" data-g="vendite"></ul></div>
+        <p class="ges__piano">{g('conti.nota')}</p>
+      </section>
+    </div>
+
+    <div class="ges__vista" data-vista="spesa" hidden>
+      <TestaVista><h1 tabindex="-1" data-g="titolo"></h1></TestaVista>
+      <form class="ges__modulo" novalidate data-g="modulo">
+        <fieldset data-g="per">
+          <legend>{g('spesa.per')}</legend>
+          <div class="ges__scelte" data-g="scelte"></div>
+        </fieldset>
+        <div data-g="voce" hidden>
+          <label class="ges__domanda" for="conti-voce">{g('spesa.voce')}</label>
+          <input id="conti-voce" name="voce" type="text" maxlength="60" autocomplete="off" placeholder={g('spesa.voce.esempio')} />
+        </div>
+        <div>
+          <label class="ges__domanda" for="conti-importo">{g('spesa.importo')}</label>
+          <div class="ges__importo"><input id="conti-importo" name="importo" type="text" inputmode="decimal" maxlength="12" autocomplete="off" /><span aria-hidden="true">€</span></div>
+        </div>
+        <fieldset>
+          <legend>{g('spesa.giorno')}</legend>
+          <div class="ges__scelte">
+            {['oggi', 'ieri', 'altro'].map((q) => <label><input type="radio" name="quando" value={q} /><span>{g(`spesa.giorno.${q}`)}</span></label>)}
+          </div>
+          <input name="giorno" type="date" aria-label={g('spesa.giorno.altro')} hidden style="margin-top: 0.5rem" />
+        </fieldset>
+        <p class="ges__male" role="alert" data-g="male"></p>
+        <button type="submit" class="ges__primo">{g('spesa.salva')}</button>
+        <button type="button" class="ges__link" data-g="elimina" hidden>{g('spesa.elimina')}</button>
+      </form>
+    </div>
+  </div>
+</AreaArtistaLayout>
+
+<script>
+  import { initConti } from '../../lib/conti-client.mjs';
+
+  initConti();
+</script>
