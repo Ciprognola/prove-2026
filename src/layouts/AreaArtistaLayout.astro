@@ -1,0 +1,314 @@
+---
+// Every page of the artist area (0.7-T1, D249, ADR-015; the look is 0.8-T11,
+// D347): the site's header, the area's tabs (along the bottom of a phone, above
+// the title elsewhere), and one view at a time. A section for one role is only
+// one more tab. The slot shows only after the Worker has
+// confirmed the role; the page's own script waits for `areaAperta` before it
+// asks for data (src/lib/area-artista-client.mjs). Nothing private may be
+// written in the slot: the HTML is a public file.
+import Tessera from '../components/Tessera.astro';
+import BaseLayout from './BaseLayout.astro';
+import { ICONE } from '../lib/area-icone';
+import { RUOLI_AREA_ARTISTA, SEZIONI } from '../lib/area-artista.mjs';
+import { t } from '../lib/strings';
+
+interface Props {
+  titolo: string;
+  /** Takes the title's place once the area is open; {nome} is who signed in. */
+  saluto?: string;
+}
+
+const { titolo, saluto } = Astro.props;
+const percorso = Astro.url.pathname.replace(/\/$/, '');
+const sezioni = SEZIONI.filter((s) => s.pronta).map((s) => ({ ...s, breve: t(`area.${s.id}.menu`), titolo: t(`area.${s.id}.titolo`), qui: percorso === s.href }));
+const inizio = { id: 'inizio', href: '/area-artista', breve: t('area.inizio.menu'), titolo: t('area.inizio.menu'), di: RUOLI_AREA_ARTISTA, altroSulTelefono: false, qui: percorso === '/area-artista' };
+/** For each role: its own that a phone has no room for, then the other role's. */
+const altro = RUOLI_AREA_ARTISTA.map((ruolo) => {
+  const voci = sezioni.map((s) => ({ ...s, telefono: s.di.includes(ruolo) })).filter((s) => !s.telefono || s.altroSulTelefono);
+  const aperta = voci.find((v) => v.qui);
+  // Which menus show that the page is behind "Altro".
+  return { ruolo, voci: voci.sort((a, b) => Number(b.telefono) - Number(a.telefono)), qui: aperta && (aperta.telefono ? 'telefono' : 'sempre') };
+});
+---
+
+<BaseLayout title={titolo}>
+  <meta slot="head" name="robots" content="noindex" />
+  <div class="area" data-area>
+    <nav class="area__menu" aria-label={t('area.titolo')} data-nome-gestore={t('area.titolo.gestore')} data-area-vista="dentro" hidden>
+      {[inizio, ...sezioni].map((v) => (
+        <a href={v.href} aria-current={v.qui ? 'page' : undefined} data-area-ruoli={v.di.join(' ')} class:list={{ area__larga: v.altroSulTelefono }} hidden>
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d={ICONE[v.id]} /></svg>
+          <span class="area__breve">{v.breve}</span>
+          <span class="area__intero">{v.titolo}</span>
+        </a>
+      ))}
+      {altro.map(({ ruolo, qui }) => (
+        <button type="button" popovertarget={`area-altro-${ruolo}`} data-area-ruoli={ruolo} data-qui={qui} hidden>
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d={ICONE.altro} /></svg>
+          <span>{t('altro.titolo')}</span>
+        </button>
+      ))}
+    </nav>
+    {altro.map(({ ruolo, voci }) => (
+      <div id={`area-altro-${ruolo}`} class="area__foglio" popover role="dialog" aria-labelledby={`area-altro-${ruolo}-titolo`}>
+        <h2 id={`area-altro-${ruolo}-titolo`}>{t(`area.altro.${ruolo}`)}</h2>
+        <ul role="list">
+          {voci.map((v) => (
+            <li class:list={{ area__stretta: v.telefono }}><Tessera href={v.href} disegno={ICONE[v.id]} titolo={v.titolo} aria-current={v.qui ? 'page' : undefined} /></li>
+          ))}
+        </ul>
+      </div>
+    ))}
+    <h1 data-area-saluto={saluto} data-nome-gestore={titolo === t('area.titolo') ? t('area.titolo.gestore') : undefined}>{titolo}</h1>
+
+    <p data-area-vista="attesa" role="status">{t('account.attendi')}</p>
+
+    <section data-area-vista="fuori" hidden>
+      <p>{t('area.fuori')}</p>
+      <a class="area__pulsante" href="/accedi">{t('nav.accedi')}</a>
+    </section>
+
+    <section data-area-vista="vietato" hidden>
+      <p>{t('area.vietato')}</p>
+      <a class="area__pulsante" href="/ingresso">{t('account.torna')}</a>
+    </section>
+
+    <section data-area-vista="errore" hidden>
+      <p>{t('account.errore.rete')}</p>
+      <button type="button" class="area__pulsante" data-area-riprova>{t('area.riprova')}</button>
+    </section>
+
+    <div data-area-vista="dentro" hidden>
+      <slot />
+    </div>
+    <noscript><p>{t('account.serve_js')}</p></noscript>
+  </div>
+</BaseLayout>
+
+<script>
+  import { initArea } from '../lib/area-artista-client.mjs';
+
+  initArea();
+</script>
+
+<style is:global>
+  /* The visitors' footer would only sit between her and the tabs. */
+  body:has([data-area]) .site-footer {
+    display: none;
+  }
+
+  @media (max-width: 47.99rem) {
+    body:has([data-area]) #main {
+      padding: var(--space-4) var(--space-3) calc(var(--area-barra, 0px) + var(--space-4));
+    }
+
+    /* How much of the screen's bottom the tabs cover. */
+    body:has(.area__menu:not([hidden])) {
+      --area-barra: calc(3.75rem + env(safe-area-inset-bottom));
+    }
+
+    /* What gets the focus stops above the tabs, not under them. */
+    html:has(.area__menu:not([hidden])) {
+      scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+    }
+  }
+</style>
+
+<style>
+  .area {
+    --area-scheda: color-mix(in srgb, #fff 65%, var(--color-paper));
+    width: 100%;
+    max-width: 66rem;
+    margin: 0 auto;
+    overflow-wrap: anywhere;
+  }
+
+  .area h1 {
+    margin: 0 0 var(--space-3);
+    font-size: 1.75rem;
+    line-height: 1.2;
+  }
+
+  .area__menu {
+    display: flex;
+  }
+
+  .area__menu[hidden],
+  .area__menu :is(a, button)[hidden] {
+    display: none;
+  }
+
+  .area__menu button {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .area__menu button svg {
+    stroke-width: 3;
+  }
+
+  .area__menu :is(a, button) {
+    display: flex;
+    align-items: center;
+    color: var(--color-wood);
+    font-weight: 600;
+    text-decoration: none;
+    overflow-wrap: normal;
+    white-space: nowrap;
+  }
+
+  .area__menu svg {
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  @media (max-width: 47.99rem) {
+    .area__menu {
+      position: fixed;
+      inset: auto 0 0;
+      z-index: 20;
+      padding: 0 var(--space-1) env(safe-area-inset-bottom);
+      border-top: 1px solid var(--color-border);
+      background: var(--color-paper);
+    }
+
+    .area__menu .area__larga {
+      display: none;
+    }
+
+    .area__menu :is(a, button) {
+      flex: 1 1 auto;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      height: 3.75rem;
+      border-top: 3px solid transparent;
+      font-size: 0.75rem;
+      line-height: 1;
+    }
+
+    .area__menu :is(a[aria-current='page'], button[data-qui]) {
+      border-top-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+
+    .area__intero {
+      display: none;
+    }
+  }
+
+  /* ---- "Altro": from the bottom on a phone, in the middle elsewhere ---- */
+  .area__foglio {
+    box-sizing: border-box;
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: var(--space-4) var(--space-3) calc(var(--space-4) + env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 1rem 1rem 0 0;
+    background: var(--color-bg);
+    color: var(--color-text);
+    box-shadow: 0 -6px 30px rgb(40 22 10 / 0.35);
+  }
+
+  .area__foglio::backdrop {
+    background: color-mix(in srgb, var(--color-ink) 55%, transparent);
+  }
+
+  .area__foglio h2 {
+    margin: 0 0 var(--space-3);
+    font-size: 1.25rem;
+  }
+
+  .area__foglio ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .area__foglio li {
+    display: grid;
+  }
+
+  @media (min-width: 48rem) {
+    .area__foglio {
+      inset: 0;
+      width: min(34rem, 90vw);
+      height: fit-content;
+      margin: auto;
+      padding: var(--space-4);
+      border-radius: 1rem;
+    }
+
+    .area__foglio .area__stretta {
+      display: none;
+    }
+
+    .area__menu {
+      flex-wrap: wrap;
+      gap: 0 var(--space-4);
+      margin: calc(-1 * var(--space-4)) 0 var(--space-4);
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .area__menu :is(a, button) {
+      gap: var(--space-2);
+      min-height: 48px;
+      margin-bottom: -1px;
+      border-bottom: 3px solid transparent;
+    }
+
+    .area__menu svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .area__menu :is(a, button):hover {
+      border-bottom-color: var(--color-border);
+    }
+
+    .area__menu :is(a[aria-current='page'], button[data-qui='sempre']) {
+      border-bottom-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+
+    .area__breve {
+      display: none;
+    }
+
+    .area h1 {
+      font-size: 2rem;
+    }
+  }
+
+  .area__pulsante {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: var(--space-2) var(--space-4);
+    border: 0;
+    border-radius: 0.25rem;
+    background: var(--color-accent);
+    color: var(--color-paper);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .area :is(a, button):focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+</style>

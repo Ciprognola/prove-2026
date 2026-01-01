@@ -1,0 +1,94 @@
+---
+// Head content of a room reached through its door in the hall (0.9.3-T2, ADR-024).
+// The hall's last frame is this room at rest; the browser keeps it on screen
+// until this page's own picture is drawn, then the paintings and the controls
+// fade in over it. Any other arrival opens as always. (The corridor has its own, 0.3-T6.)
+interface Props {
+  /** The room's picture on this page. */
+  immagine: string;
+  /** The page also says when what stands in the room is there, by calling `window.__stanzaPronta()` (0.9.4-T1). */
+  attende?: boolean;
+}
+const { immagine, attende = false } = Astro.props;
+const ATTESA_MS = 3000;
+import '../styles/arrivo.css';
+---
+
+<style is:inline>
+  @view-transition {
+    navigation: auto;
+  }
+</style>
+<script is:inline define:vars={{ immagine, attende, ATTESA_MS }}>
+  (function () {
+    var arrivo = false;
+    // Made here: the walk's last frame can be waiting before the page's own script has run.
+    var arredata = attende && new Promise(function (r) { window.__stanzaPronta = r; });
+    // Until then the page keeps back what is not decided yet (`stanza-attesa`); without a walk to cover it, it then fades in.
+    if (attende) {
+      var radice = document.documentElement;
+      radice.classList.add('stanza-attesa');
+      Promise.race([arredata, new Promise(function (r) { setTimeout(r, 10000); })]).then(function () {
+        if (!radice.classList.contains('arrivo-attesa')) radice.classList.add('stanza-compare');
+        radice.classList.remove('stanza-attesa');
+      });
+    }
+    try {
+      var t = Number(sessionStorage.getItem('stanza-arrivo'));
+      sessionStorage.removeItem('stanza-arrivo');
+      arrivo = t > 0 && Date.now() - t < 15000;
+    } catch (e) {}
+    // What hangs in the room comes into focus once the walk is over and its picture is there.
+    var html = document.documentElement;
+    var svela = function () {
+      if (!html.classList.contains('arrivo-attesa')) return;
+      html.classList.replace('arrivo-attesa', 'arrivo-sfuma');
+      setTimeout(function () { html.classList.remove('arrivo-sfuma'); }, 1200);
+    };
+    if (arrivo) {
+      html.classList.add('arrivo-attesa');
+      setTimeout(svela, 2 * ATTESA_MS);
+      if (!('onpagereveal' in window)) addEventListener('DOMContentLoaded', svela, { once: true });
+    }
+    addEventListener('pagereveal', function (e) {
+      if (!e.viewTransition) return svela();
+      if (!arrivo) return e.viewTransition.skipTransition();
+      arrivo = false;
+      e.viewTransition.finished.then(function () {
+        var img = document.querySelector('[data-current] [data-sfuma] img, [data-sfuma][data-current] img');
+        return img && Promise.race([img.decode(), new Promise(function (r) { setTimeout(r, ATTESA_MS); })]);
+      }).then(svela, svela);
+      e.viewTransition.ready.then(function () {
+        var dissolvenze = document.getAnimations().filter(function (a) {
+          return a.effect && String(a.effect.pseudoElement).indexOf('::view-transition') === 0;
+        });
+        dissolvenze.forEach(function (a) { a.pause(); });
+        // What the walk could not wait for comes in softly.
+        var tardi = function () {
+          document.querySelectorAll('main img[loading="eager"]').forEach(function (img) {
+            if (img.complete || img.matches(immagine)) return;
+            img.style.opacity = '0';
+            var mostra = function () {
+              img.style.transition = 'opacity 400ms ease';
+              img.style.opacity = '';
+            };
+            img.addEventListener('load', mostra, { once: true });
+            img.addEventListener('error', mostra, { once: true });
+          });
+        };
+        var via = function () {
+          tardi();
+          dissolvenze.forEach(function (a) { a.play(); });
+        };
+        var disegnata = function () {
+          var img = document.querySelector(immagine);
+          return Promise.all([img && img.decode(), arredata]);
+        };
+        var pronta = document.readyState === 'loading'
+          ? new Promise(function (r) { addEventListener('DOMContentLoaded', r, { once: true }); }).then(disegnata)
+          : Promise.resolve().then(disegnata);
+        Promise.race([pronta, new Promise(function (r) { setTimeout(r, ATTESA_MS); })]).then(via, via);
+      }, function () {});
+    });
+  })();
+</script>
